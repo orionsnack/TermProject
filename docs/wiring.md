@@ -8,21 +8,36 @@
 
 | 부품 | 부품 쪽 | 라즈베리파이 (BCM) | 헤더 핀 번호 |
 |---|---|---|---|
-| ADXL345 | VCC | 3.3V | 1 |
+| ADXL345 | 3V3 | 3.3V | 1 |
+| ADXL345 | CS | 3.3V | 17 |
 | ADXL345 | GND | GND | 6 |
 | ADXL345 | SDA | GPIO 2 (SDA) | 3 |
 | ADXL345 | SCL | GPIO 3 (SCL) | 5 |
+| ADXL345 | SDO | 브레드보드 GND 레일 | - |
+| ADXL345 | 5V, VS, INT1, INT2 | 연결 안 함 | - |
 | 빨강 LED | 저항 → LED → GND | GPIO 17 | 11 |
 | 노랑 LED | 저항 → LED → GND | GPIO 27 | 13 |
 | 초록 LED | 저항 → LED → GND | GPIO 22 | 15 |
 | 버튼 | 버튼 → GND | GPIO 23 | 16 |
-| 공통 GND | 브레드보드 GND 레일 | GND | 9 또는 14 |
+| 공통 GND | 브레드보드 GND 레일 | GND | 9 |
+
+라즈베리파이에서 나가는 선은 모두 10가닥이다 (센서 5, LED 3, 버튼 1, 공통 GND 1).
 
 ## ADXL345
 
-- 전원은 3.3V에 연결한다.
-- I2C 주소는 SDO 핀이 GND면 `0x53`, 3.3V면 `0x1D`다. `config.py`의 `ADXL345_ADDRESS`와 맞아야 한다.
-- CS 핀이 3.3V 쪽이어야 I2C 모드로 동작한다. 흔히 쓰는 GY-291 보드는 CS와 SDO가 보드 안에서 이미 처리돼 있는 경우가 많은데, 보드마다 달라서 확실하지 않다. `i2cdetect`에 주소가 안 보이면 CS를 3.3V에, SDO를 GND에 직접 연결해 본다.
+우리 팀 모듈은 핀이 두 줄이다.
+
+```
+한쪽 줄:   5V   3V3  GND  VS   CS
+반대쪽 줄: SCL  SDA  SDO  INT2 INT1
+```
+
+- 브레드보드 가운데 홈에 걸쳐 꽂아서 두 줄이 홈 양쪽으로 나뉘게 한다. 같은 쪽에 꽂으면 마주 보는 핀끼리 브레드보드 안에서 이어진다.
+- 전원은 모듈의 3V3 핀에 3.3V(1번)를 넣는다. 모듈의 5V 핀은 쓰지 않고, 5V와 3V3에 동시에 전원을 넣지 않는다.
+- CS는 3.3V(17번)에 연결한다. CS가 HIGH여야 I2C 모드로 동작하고, 비워 두면 `i2cdetect`에 안 잡힐 수 있다.
+- SDO는 GND 레일에 연결한다. SDO가 LOW면 I2C 주소가 `0x53`, HIGH면 `0x1D`다. `config.py`의 `ADXL345_ADDRESS`와 맞아야 한다.
+- VS, INT1, INT2는 비워 둔다. VS는 참고한 판매처 문서에 설명이 없어서 연결하지 않았다. 수업 자료에 VS 연결이 나오면 그쪽을 따른다.
+- 이 배선은 같은 핀 배열을 가진 모듈의 판매처 안내([ShillehTek ADXL345 매뉴얼](https://shillehtek.com/blogs/shillehtek-product-manuals/shillehtek-adxl345-pre-soldered-3-axis-digital-angle-acceleration-sensor-module-manual))를 따른 것이고, 실제 장치로는 아직 확인하지 못했다.
 - 센서는 브레드보드에 단단히 고정한다. 헐겁게 꽂혀 있으면 노크 한 번에 센서가 따로 덜컹거려서 여러 번으로 세어질 수 있다. 채점 항목에도 "안정적인 센서 고정"이 있다.
 
 ## LED
@@ -83,7 +98,8 @@ GPIO 23 ── 버튼 ── GND
 
 | 증상 | 확인할 것 |
 |---|---|
-| `i2cdetect`에 아무것도 안 보임 | I2C가 켜져 있는지, SDA/SCL이 바뀌지 않았는지, 전원 3.3V, CS 핀 |
+| `i2cdetect`에 아무것도 안 보임 | CS가 3.3V(17번)에 연결됐는지, I2C가 켜져 있는지, SDA/SCL이 바뀌지 않았는지, 3V3 핀이 1번에 연결됐는지 |
+| `53` 대신 `1d`가 보임 | SDO가 HIGH로 읽힘. SDO를 GND 레일에 연결하거나 `ADXL345_ADDRESS`를 `0x1D`로 변경 |
 | `ADXL345가 아닌 장치입니다` | 주소가 맞는 다른 장치가 연결됨. 센서 종류 확인 |
 | `Remote I/O error` | 점퍼선 접촉 불량, 주소 불일치 (`0x53` / `0x1D`) |
 | LED가 안 켜짐 | LED 방향(긴 다리가 GPIO 쪽), 핀 번호가 BCM 기준인지 |
