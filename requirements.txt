@@ -1,0 +1,4 @@
+# 라즈베리파이에서 실물 모드를 돌릴 때만 필요하다.
+# 재생 모드(replay.py)와 rhythm.py 테스트는 파이썬 기본 기능만 쓴다.
+gpiozero
+smbus2

@@ -1,0 +1,106 @@
+# 노크 리듬 인식기
+
+2026 마이크로프로세서 텀프로젝트. 버튼을 누르고 3초 안에 브레드보드를 네 번 두드려서, 간격이 **한 박 - 두 박 - 한 박**이면 초록불(열림), 아니면 빨간불(잠김)을 켜는 라즈베리파이 장치다.
+
+- 과제 안내: https://knock-rhythm-lab-2026.timelessblock2.chatgpt.site/
+- 과제 요약: [docs/assignment.md](docs/assignment.md)
+
+## 동작
+
+| 상태 | LED | 설명 |
+|---|---|---|
+| 잠김 | 빨강 | 전원을 켠 직후, 또는 판정 결과가 잠김일 때 |
+| 인식 중 | 노랑 | 버튼을 누른 순간부터 3초. 이 동안 두드린다 |
+| 열림 | 초록 | 등록 리듬으로 판정됐을 때 |
+
+결과는 다음 버튼을 누를 때까지 유지되고, 프로그램을 다시 켜지 않고 계속 쓸 수 있다. 매 시도마다 노크 횟수, 시각, 간격, 한 박, 판정이 화면에 나온다.
+
+## 파일 구성
+
+```
+rhythm.py      판정 함수 recognize(taps_ms). 센서와 무관한 순수 계산
+knock.py       가속도 변화량에서 노크 시각을 뽑는 로직 (임계값 두 개)
+adxl345.py     ADXL345 가속도계 I2C 드라이버
+config.py      핀 번호, 임계값, 시간 설정
+display.py     시도 결과를 화면용 글로 만드는 함수
+main.py        실물 모드 (버튼 + LED + 센서)
+replay.py      재생 모드 (기록된 노크 시각으로 판정만, PC에서 실행 가능)
+monitor.py     임계값 정할 때 쓰는 변화량 실시간 표시
+stats.py       실험 기록에서 거부율·오승인율 계산
+data/          예시 입력 (과제 예시 표 포함)
+tests/         단위 테스트
+docs/          배선, 알고리즘, 튜닝, 실험, 보고서 체크리스트
+```
+
+## 실행 방법
+
+### PC에서 (센서 없이)
+
+파이썬 3만 있으면 된다. 추가 설치는 필요 없다.
+
+```bash
+python3 replay.py                    # 과제 예시 표로 판정 확인
+python3 replay.py 0 180 575 795      # 노크 시각을 직접 넣어서 판정
+python3 -m unittest -v               # 테스트 전체 실행
+```
+
+### 라즈베리파이에서
+
+처음 한 번만 준비한다. 자세한 내용은 [docs/wiring.md](docs/wiring.md).
+
+```bash
+sudo raspi-config                    # Interface Options → I2C → Enable
+sudo apt install -y python3-gpiozero python3-smbus2 i2c-tools
+i2cdetect -y 1                       # 53이 보이면 센서 연결 성공
+```
+
+실행 명령어:
+
+```bash
+python3 main.py                                        # 실물 모드
+python3 replay.py --file logs/trials.csv               # 재생 모드 (실물 모드가 남긴 기록을 다시 판정)
+python3 monitor.py                                     # 임계값 조정용
+python3 main.py --expect open --note "등록 리듬"       # 실험 기록 (등록 리듬)
+python3 main.py --expect lock --note "같은 간격"       # 실험 기록 (다른 리듬)
+python3 stats.py                                       # 거부율·오승인율 계산
+```
+
+실물 모드와 재생 모드는 같은 `rhythm.recognize()`를 쓴다.
+
+## 설정
+
+배선이나 임계값을 바꿀 때는 `config.py`만 고친다.
+
+| 항목 | 기본값 | 뜻 |
+|---|---|---|
+| `PIN_LED_RED` / `YELLOW` / `GREEN` | 17 / 27 / 22 | LED 핀 (BCM 번호) |
+| `PIN_BUTTON` | 23 | 시작 버튼 핀 |
+| `THRESHOLD_HIGH_G` | 0.25 | 이 변화량을 넘으면 노크 한 번 |
+| `THRESHOLD_LOW_G` | 0.08 | 이 아래로 내려와야 다음 노크를 받음 |
+| `DECAY_MS` | 20 | 변화량 유지 시간 상수 (잔진동 대책) |
+| `WINDOW_S` | 3.0 | 노크를 받는 시간 |
+
+임계값 기본값은 시작점일 뿐이고 장치마다 다르다. [docs/tuning.md](docs/tuning.md)의 순서대로 맞춘다.
+
+## 문서
+
+| 문서 | 내용 |
+|---|---|
+| [docs/assignment.md](docs/assignment.md) | 과제 요약 (일정, 평가 기준, 제출물) |
+| [docs/wiring.md](docs/wiring.md) | 부품, 배선, 라즈베리파이 준비 |
+| [docs/algorithm.md](docs/algorithm.md) | 노크 검출과 리듬 판정 설명, 계산 예시 |
+| [docs/tuning.md](docs/tuning.md) | 임계값 정하는 순서, 증상별 대처 |
+| [docs/experiment.md](docs/experiment.md) | 거부율·오승인율 실험 방법 |
+| [docs/report-checklist.md](docs/report-checklist.md) | 보고서·제출물 체크리스트, 확인이 필요한 사항 |
+
+## 검증 상태
+
+| 항목 | 상태 |
+|---|---|
+| `recognize()` (예시 표, 경계값, 잘못된 입력) | PC 테스트 통과 |
+| 노크 검출 로직 | 수식으로 만든 가짜 진동으로 테스트 통과 |
+| 버튼 → 노랑 → 판정 → LED 흐름 | 가짜 센서 + gpiozero 모의 핀으로 테스트 통과 |
+| ADXL345 드라이버 | 가짜 I2C 버스로 레지스터 값과 단위 변환만 확인. **실제 센서로는 아직 안 돌려 봄** |
+| 임계값 | **실제 장치에서 아직 안 맞춤** |
+
+실물에서 확인한 뒤 이 표를 고친다.
