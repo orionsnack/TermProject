@@ -6,6 +6,9 @@
 동작
   빨강(잠김) → 버튼 → 노랑(3초 동안 노크 받기) → 초록(열림) 또는 빨강(잠김)
   결과는 다음 버튼을 누를 때까지 유지되고, 프로그램을 다시 켜지 않고 계속 쓸 수 있다.
+
+LCD가 연결되어 있으면 판정 뒤에 리듬 그림과 피드백을 띄운다 (자유 기능, feedback.py).
+LCD가 없거나 통신이 안 되면 LCD 없이 그대로 동작한다.
 """
 
 import argparse
@@ -16,6 +19,7 @@ from datetime import datetime
 
 import config
 from display import describe
+from feedback import lcd_lines
 from knock import KnockDetector, average, to_relative
 from rhythm import recognize
 
@@ -59,6 +63,37 @@ def show(leds, color):
             led.off()
 
 
+def open_lcd():
+    """LCD를 연결한다. 못 찾으면 None을 돌려주고, 장치는 LCD 없이 동작한다."""
+    if not config.LCD_ENABLED:
+        return None
+    try:
+        from lcd import LCD1602
+        return LCD1602(config.I2C_BUS, config.LCD_ADDRESS)
+    except (OSError, ImportError) as error:
+        print(f"LCD를 쓸 수 없어 LCD 없이 진행합니다: {error}")
+        return None
+
+
+def lcd_show(lcd, line1, line2=""):
+    """LCD가 있으면 두 줄을 쓴다. 통신 오류가 나도 장치는 멈추지 않는다."""
+    if lcd is None:
+        return
+    try:
+        lcd.show(line1, line2)
+    except OSError as error:
+        print(f"LCD 쓰기 실패: {error}")
+
+
+def lcd_clear(lcd):
+    if lcd is None:
+        return
+    try:
+        lcd.clear()
+    except OSError as error:
+        print(f"LCD 지우기 실패: {error}")
+
+
 def append_log(path, expected, taps_ms, opened, note):
     """시도 하나를 CSV 한 줄로 남긴다. replay.py와 stats.py가 이 파일을 읽는다."""
     folder = os.path.dirname(path)
@@ -78,13 +113,15 @@ def append_log(path, expected, taps_ms, opened, note):
         })
 
 
-def run(sensor, button, leds, expected="", note="", log_path=None, max_attempts=None):
+def run(sensor, button, leds, expected="", note="", log_path=None, max_attempts=None,
+        lcd=None):
     """장치의 전체 동작. 하드웨어 객체를 받아서 돌기 때문에 가짜 장치로도 시험할 수 있다."""
     show(leds, "red")
     print(f"기준값 측정 중 ({config.BASELINE_S}초). 브레드보드를 건드리지 마세요.")
     baseline = read_baseline(sensor)
     print("기준값(g): " + ", ".join(f"{v:+.3f}" for v in baseline))
     print(f"임계값(g): 높음 {config.THRESHOLD_HIGH_G} / 낮음 {config.THRESHOLD_LOW_G}")
+    lcd_show(lcd, "READY", "PRESS BUTTON")
 
     attempt = 0
     while max_attempts is None or attempt < max_attempts:
@@ -93,14 +130,21 @@ def run(sensor, button, leds, expected="", note="", log_path=None, max_attempts=
         button.wait_for_press()
 
         show(leds, "yellow")
+        # LCD는 센서와 같은 I2C 선을 쓴다. 노크를 받는 동안 LCD에 쓰면 그 시간만큼
+        # 센서를 못 읽으므로, 듣기 전에 화면만 지우고 판정이 끝난 뒤에 결과를 쓴다.
+        lcd_clear(lcd)
         pressed_taps = listen(sensor, baseline)   # 입력 중에는 버튼을 보지 않으므로 다시 눌러도 영향 없음
 
         taps_ms = to_relative(pressed_taps)       # 첫 노크를 0 ms로
         opened = recognize(taps_ms)
         show(leds, "green" if opened else "red")
 
+        line1, line2 = lcd_lines(taps_ms)         # 자유 기능: 리듬 그림과 피드백
+        lcd_show(lcd, line1, line2)
+
         attempt += 1
         print(describe(taps_ms, title=f"시도 {attempt}"))
+        print(f"  LCD: {line1} | {line2}")
         if pressed_taps:
             print(f"  (첫 노크는 버튼을 누르고 {pressed_taps[0]:.0f} ms 뒤)")
         if log_path:
@@ -132,15 +176,19 @@ def main():
         "green": LED(config.PIN_LED_GREEN),
     }
     button = Button(config.PIN_BUTTON, pull_up=True)
+    lcd = open_lcd()
 
     try:
         run(sensor, button, leds, expected=args.expect, note=args.note,
-            log_path=None if args.no_log else args.log)
+            log_path=None if args.no_log else args.log, lcd=lcd)
     except KeyboardInterrupt:
         print("\n종료합니다.")
     finally:
         for led in leds.values():
             led.off()
+        lcd_clear(lcd)
+        if lcd is not None:
+            lcd.close()
         sensor.close()
 
 

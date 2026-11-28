@@ -15,6 +15,13 @@
 
 결과는 다음 버튼을 누를 때까지 유지되고, 프로그램을 다시 켜지 않고 계속 쓸 수 있다. 매 시도마다 노크 횟수, 시각, 간격, 한 박, 판정이 화면에 나온다.
 
+자유 기능으로 **연습 피드백**을 넣었다. LCD를 연결하면 판정 뒤에 리듬 그림과 어긋난 정도가 뜬다. LCD가 없어도 기본 동작은 그대로다. 자세한 내용은 [docs/feedback.md](docs/feedback.md).
+
+```
+X--X--X--X
+MID 48% SHORT
+```
+
 ## 파일 구성
 
 ```
@@ -23,6 +30,8 @@ knock.py       가속도 변화량에서 노크 시각을 뽑는 로직 (임계�
 adxl345.py     ADXL345 가속도계 I2C 드라이버
 config.py      핀 번호, 임계값, 시간 설정
 display.py     시도 결과를 화면용 글로 만드는 함수
+feedback.py    자유 기능: LCD에 띄울 리듬 그림과 피드백 문구 생성
+lcd.py         I2C LCD1602 드라이버
 main.py        실물 모드 (버튼 + LED + 센서)
 replay.py      재생 모드 (기록된 노크 시각으로 판정만, PC에서 실행 가능)
 monitor.py     임계값 정할 때 쓰는 변화량 실시간 표시
@@ -41,6 +50,7 @@ docs/          배선, 알고리즘, 튜닝, 실험, 보고서 체크리스트
 ```bash
 python3 replay.py                    # 과제 예시 표로 판정 확인
 python3 replay.py 0 180 575 795      # 노크 시각을 직접 넣어서 판정
+python3 replay.py --file data/feedback_cases.csv   # LCD 피드백 문구 확인
 python3 -m unittest -v               # 테스트 전체 실행
 ```
 
@@ -51,7 +61,7 @@ python3 -m unittest -v               # 테스트 전체 실행
 ```bash
 sudo raspi-config                    # Interface Options → I2C → Enable
 sudo apt install -y python3-gpiozero python3-smbus2 i2c-tools
-i2cdetect -y 1                       # 53이 보이면 센서 연결 성공
+i2cdetect -y 1                       # 53이 보이면 센서, 27(또는 3f)이 보이면 LCD 연결 성공
 ```
 
 실행 명령어:
@@ -79,6 +89,8 @@ python3 stats.py                                       # 거부율·오승인율
 | `THRESHOLD_LOW_G` | 0.08 | 이 아래로 내려와야 다음 노크를 받음 |
 | `DECAY_MS` | 20 | 변화량 유지 시간 상수 (잔진동 대책) |
 | `WINDOW_S` | 3.0 | 노크를 받는 시간 |
+| `LCD_ENABLED` | True | False면 LCD를 쓰지 않음 |
+| `LCD_ADDRESS` | 0x27 | LCD의 I2C 주소. `i2cdetect`에 3f로 보이면 0x3F |
 
 임계값 기본값은 시작점일 뿐이고 장치마다 다르다. [docs/tuning.md](docs/tuning.md)의 순서대로 맞춘다.
 
@@ -91,6 +103,7 @@ python3 stats.py                                       # 거부율·오승인율
 | [docs/algorithm.md](docs/algorithm.md) | 노크 검출과 리듬 판정 설명, 계산 예시 |
 | [docs/tuning.md](docs/tuning.md) | 임계값 정하는 순서, 증상별 대처 |
 | [docs/experiment.md](docs/experiment.md) | 거부율·오승인율 실험 방법 |
+| [docs/feedback.md](docs/feedback.md) | 자유 기능(연습 피드백) 설명, 검증 방법 |
 | [docs/report-checklist.md](docs/report-checklist.md) | 보고서·제출물 체크리스트, 확인이 필요한 사항 |
 
 ## 검증 상태
@@ -100,7 +113,9 @@ python3 stats.py                                       # 거부율·오승인율
 | `recognize()` (예시 표, 경계값, 잘못된 입력) | PC 테스트 통과 |
 | 노크 검출 로직 | 수식으로 만든 가짜 진동으로 테스트 통과 |
 | 버튼 → 노랑 → 판정 → LED 흐름 | 가짜 센서 + gpiozero 모의 핀으로 테스트 통과 |
-| ADXL345 드라이버 | 가짜 I2C 버스로 레지스터 값과 단위 변환만 확인. **실제 센서로는 아직 안 돌려 봄** |
-| 임계값 | **실제 장치에서 아직 안 맞춤** |
+| ADXL345 드라이버 | 실물에서 동작 확인 (11.23) |
+| 임계값 | 기본값(0.25 g / 0.08 g)으로 실물에서 노크 4회 검출과 열림·잠김 판정 확인 (11.23) |
+| 피드백 문구 (`feedback.py`) | PC 테스트 통과 |
+| LCD 드라이버 (`lcd.py`) | 가짜 LCD로만 확인. **실제 LCD로는 아직 안 돌려 봄** |
 
 실물에서 확인한 뒤 이 표를 고친다.

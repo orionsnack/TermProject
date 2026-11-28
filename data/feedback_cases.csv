@@ -1,0 +1,19 @@
+taps_ms,expected,note,lcd1,lcd2
+0 200 600 800,open,정확한 등록 리듬,X--X-----X--X,PASS  PERFECT
+0 320 960 1280,open,느리게 친 등록 리듬,X--X-----X--X,PASS  PERFECT
+0 200 560 760,open,가운데 10% 짧게,X--X----X--X,PASS  MID -10%
+0 200 520 720,open,가운데 20% 짧게 (경계),X--X----X--X,PASS  MID -20%
+0 200 519 719,lock,가운데 20.25% 짧게,X--X----X--X,MID 21% SHORT
+0 200 500 700,lock,가운데 25% 짧게,X--X----X--X,MID 25% SHORT
+0 200 400 600,lock,같은 간격,X--X--X--X,MID 50% SHORT
+0 200 680 880,open,가운데 20% 길게 (경계),X--X------X--X,PASS  MID +20%
+0 200 720 920,lock,가운데 30% 길게,X--X-------X--X,MID 30% LONG
+0 200 800 1000,lock,가운데 50% 길게,X--X--------X--X,MID 50% LONG
+0 300 800 1000,open,첫 간격이 20% 김 (경계),X---X-----X-X,PASS  1ST +20%
+0 310 810 1000,lock,첫 간격이 24% 김,X---X-----X-X,1ST 24% LONG
+0 190 690 1000,lock,마지막 간격이 24% 김,X-X-----X---X,3RD 24% LONG
+0 400 600 800,lock,두 박-한 박-한 박,X---X-X-X,MID 67% SHORT
+,lock,노크 없음,LOCKED,0 KNOCKS NEED 4
+0,lock,노크 1회,LOCKED,1 KNOCK NEED 4
+0 200 600,lock,노크 3회,LOCKED,3 KNOCKS NEED 4
+0 200 600 800 1000,lock,노크 5회,LOCKED,5 KNOCKS NEED 4
