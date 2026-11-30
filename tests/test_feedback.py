@@ -3,7 +3,8 @@
 import random
 import unittest
 
-from feedback import LCD_WIDTH, feedback_line, lcd_lines, rhythm_line
+from feedback import (LCD_PIXELS, LCD_WIDTH, TARGET_PIXELS, feedback_line, fine_picture,
+                      lcd_lines, lcd_screen, pixel_positions, pixel_text, rhythm_line)
 from rhythm import recognize
 
 
@@ -37,6 +38,89 @@ class Picture(unittest.TestCase):
     def test_close_knocks_do_not_overlap(self):
         # 첫 간격이 아주 짧아도 X 네 개가 모두 보여야 한다
         self.assertEqual(rhythm_line(taps_from_gaps(10, 400, 390)).count("X"), 4)
+
+
+def draw(line, glyphs):
+    """픽셀 그림을 다시 풀어서 (목표 표시가 있는 픽셀들, 노크 막대가 있는 픽셀들)을 돌려준다."""
+    targets, ticks = [], []
+    for column, char in enumerate(line):
+        if ord(char) >= 8:
+            continue                      # > 같은 보통 글자
+        rows = glyphs[ord(char)]
+        for pixel in range(5):
+            bit = 0b10000 >> pixel
+            if rows[0] & bit:
+                targets.append(column * 5 + pixel)
+            if rows[3] & bit:
+                ticks.append(column * 5 + pixel)
+    return targets, ticks
+
+
+class PixelPicture(unittest.TestCase):
+    """윗줄을 픽셀로 그리기: 한 박이 15픽셀."""
+
+    def test_target_pixels(self):
+        self.assertEqual(TARGET_PIXELS, (0, 15, 45, 60))
+
+    def test_exact_rhythm_sits_on_targets(self):
+        self.assertEqual(pixel_positions(taps_from_gaps(200, 400, 200)), [0, 15, 45, 60])
+        self.assertEqual(pixel_positions(taps_from_gaps(320, 640, 320)), [0, 15, 45, 60])
+
+    def test_real_attempts(self):
+        self.assertEqual(pixel_positions([0, 483, 1324, 1828]), [0, 15, 40, 56])   # 열림, 가운데 15 % 짧음
+        self.assertEqual(pixel_positions([0, 207, 445, 697]), [0, 14, 29, 46])     # 잠김, 같은 간격
+
+    def test_finer_than_text_picture(self):
+        # 가운데가 10 % 짧은 것과 20 % 짧은 것은 글자 그림에서는 같지만 픽셀 그림에서는 다르다
+        ten, twenty = taps_from_gaps(200, 360, 200), taps_from_gaps(200, 320, 200)
+        self.assertEqual(rhythm_line(ten), rhythm_line(twenty))
+        self.assertNotEqual(pixel_positions(ten), pixel_positions(twenty))
+
+    def test_drawing_matches_positions(self):
+        for taps in ([0, 200, 600, 800], [0, 483, 1324, 1828], [0, 207, 445, 697],
+                     [0, 310, 810, 1000], [0, 200, 720, 920]):
+            line, glyphs = fine_picture(taps)
+            targets, ticks = draw(line, glyphs)
+            self.assertEqual(len(line), LCD_WIDTH)
+            self.assertEqual(targets, list(TARGET_PIXELS))
+            self.assertEqual(ticks, pixel_positions(taps))
+
+    def test_every_cell_has_floor_line(self):
+        line, glyphs = fine_picture([0, 200, 600, 800])
+        self.assertTrue(all(glyphs[ord(char)][7] == 0b11111 for char in line))
+
+    def test_off_screen_knock_shows_marker(self):
+        line, glyphs = fine_picture(taps_from_gaps(100, 900, 100))
+        self.assertEqual(line[-1], ">")
+        _, ticks = draw(line, glyphs)
+        self.assertEqual(ticks, [0, 15])          # 화면 안에 들어온 두 번만 그려진다
+
+    def test_never_needs_more_than_eight_glyphs(self):
+        rng = random.Random(11)
+        for _ in range(5000):
+            taps = taps_from_gaps(*(rng.randint(1, 1500) for _ in range(3)))
+            line, glyphs = fine_picture(taps)
+            self.assertLessEqual(len(glyphs), 8, msg=taps)
+            self.assertEqual(len(line), LCD_WIDTH, msg=taps)
+            _, ticks = draw(line, glyphs)
+            self.assertEqual(ticks, [p for p in pixel_positions(taps) if p < LCD_PIXELS
+                                     and not (line[-1] == ">" and p >= LCD_PIXELS - 5)], msg=taps)
+
+    def test_screen_switch(self):
+        taps = [0, 207, 445, 697]
+        self.assertEqual(lcd_screen(taps, fine=False), ("X--X--X--X", "MID 48% SHORT", []))
+        line1, line2, glyphs = lcd_screen(taps, fine=True)
+        self.assertEqual((line1, glyphs), fine_picture(taps))
+        self.assertEqual(line2, "MID 48% SHORT")
+
+    def test_wrong_count_has_no_picture(self):
+        self.assertEqual(lcd_screen([0, 200, 600], fine=True), ("LOCKED", "3 KNOCKS NEED 4", []))
+        self.assertEqual(lcd_screen(None, fine=True), ("LOCKED", "0 KNOCKS NEED 4", []))
+
+    def test_pixel_text(self):
+        self.assertEqual(pixel_text([0, 483, 1324, 1828]), "0, 15, 40, 56 (목표 0, 15, 45, 60)")
+        self.assertEqual(pixel_text([0, 200, 600]), "")
+        self.assertEqual(pixel_text(None), "")
 
 
 class Message(unittest.TestCase):

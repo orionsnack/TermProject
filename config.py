@@ -30,3 +30,4 @@ LOG_PATH = "logs/trials.csv"
 # ── LCD (자유 기능: 연습 피드백) ─────────────────────────────────
 LCD_ENABLED = True    # False면 LCD를 찾지 않는다
 LCD_ADDRESS = 0x27    # i2cdetect -y 1 에 3f로 보이면 0x3F
+LCD_FINE_PICTURE = True   # True: 리듬을 픽셀 단위로 그림, False: X와 -로 그림

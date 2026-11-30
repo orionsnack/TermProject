@@ -15,7 +15,7 @@ import csv
 import sys
 
 from display import describe
-from feedback import lcd_lines
+from feedback import lcd_lines, pixel_text
 from rhythm import recognize
 
 DEFAULT_FILE = "data/examples.csv"
@@ -43,6 +43,8 @@ def replay_file(path):
             print(describe(taps_ms, title=title))
             line1, line2 = lcd_lines(taps_ms)
             print(f"  LCD: {line1} | {line2}")
+            if pixel_text(taps_ms):
+                print(f"  LCD 눈금(픽셀): {pixel_text(taps_ms)}")
 
             if row.get("lcd2"):
                 if (line1, line2) == (row.get("lcd1") or "", row["lcd2"]):
@@ -73,6 +75,8 @@ def main():
         taps_ms = parse_taps(" ".join(args.taps))
         print(describe(taps_ms, title="입력"))
         print("  LCD: {} | {}".format(*lcd_lines(taps_ms)))
+        if pixel_text(taps_ms):
+            print(f"  LCD 눈금(픽셀): {pixel_text(taps_ms)}")
         return 0
 
     total, mismatched, lcd_mismatched = replay_file(args.file or DEFAULT_FILE)

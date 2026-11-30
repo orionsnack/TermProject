@@ -19,11 +19,12 @@ from datetime import datetime
 
 import config
 from display import describe
-from feedback import lcd_lines
+from feedback import lcd_lines, lcd_screen, pixel_text
 from knock import KnockDetector, average, to_relative
 from rhythm import recognize
 
 LOG_FIELDS = ["timestamp", "expected", "taps_ms", "result", "note"]
+LISTENING_TEXT = "LISTENING..."     # 노크를 받는 동안 LCD에 떠 있는 글
 
 
 def read_baseline(sensor):
@@ -37,12 +38,13 @@ def read_baseline(sensor):
     return average(samples)
 
 
-def listen(sensor, baseline):
-    """WINDOW_S 동안 노크를 받아 시각 리스트(버튼을 누른 순간 기준, ms)를 돌려준다."""
+def listen(sensor, baseline, start=None):
+    """노크를 받아 시각 리스트(ms)를 돌려준다. start(버튼을 누른 시각)부터 WINDOW_S 동안 받는다."""
     detector = KnockDetector(baseline, config.THRESHOLD_HIGH_G,
                              config.THRESHOLD_LOW_G, config.DECAY_MS)
     window_ms = config.WINDOW_S * 1000
-    start = time.monotonic()
+    if start is None:
+        start = time.monotonic()
     while True:
         xyz = sensor.read_g()
         t_ms = (time.monotonic() - start) * 1000
@@ -80,6 +82,29 @@ def lcd_show(lcd, line1, line2=""):
     if lcd is None:
         return
     try:
+        lcd.show(line1, line2)
+    except OSError as error:
+        print(f"LCD 쓰기 실패: {error}")
+
+
+def lcd_message(lcd, text):
+    """LCD가 있으면 화면을 지우고 윗줄에 짧은 글을 쓴다."""
+    if lcd is None:
+        return
+    try:
+        lcd.message(text)
+    except OSError as error:
+        print(f"LCD 쓰기 실패: {error}")
+
+
+def lcd_result(lcd, taps_ms):
+    """판정 결과를 LCD에 쓴다. 픽셀 그림을 쓸 때는 글자 그림을 먼저 등록한다."""
+    if lcd is None:
+        return
+    line1, line2, glyphs = lcd_screen(taps_ms, fine=config.LCD_FINE_PICTURE)
+    try:
+        for number, rows in enumerate(glyphs):
+            lcd.define_glyph(number, rows)
         lcd.show(line1, line2)
     except OSError as error:
         print(f"LCD 쓰기 실패: {error}")
@@ -128,23 +153,28 @@ def run(sensor, button, leds, expected="", note="", log_path=None, max_attempts=
         print(f"\n버튼을 누르면 {config.WINDOW_S:g}초 동안 노크를 받습니다. (종료: Ctrl+C)")
         button.wait_for_release()
         button.wait_for_press()
+        pressed_at = time.monotonic()             # 3초는 버튼을 누른 이 순간부터 센다
 
         show(leds, "yellow")
-        # LCD는 센서와 같은 I2C 선을 쓴다. 노크를 받는 동안 LCD에 쓰면 그 시간만큼
-        # 센서를 못 읽으므로, 듣기 전에 화면만 지우고 판정이 끝난 뒤에 결과를 쓴다.
-        lcd_clear(lcd)
-        pressed_taps = listen(sensor, baseline)   # 입력 중에는 버튼을 보지 않으므로 다시 눌러도 영향 없음
+        # LCD는 센서와 같은 I2C 선을 쓴다. LCD에 쓰는 동안에는 센서를 못 읽으므로
+        # 안내 글은 버튼을 누른 직후에 한 번만 쓰고, 결과는 판정이 끝난 뒤에 쓴다.
+        lcd_message(lcd, LISTENING_TEXT)
+        blind_ms = (time.monotonic() - pressed_at) * 1000
+        pressed_taps = listen(sensor, baseline, pressed_at)   # 입력 중에는 버튼을 보지 않으므로 다시 눌러도 영향 없음
 
         taps_ms = to_relative(pressed_taps)       # 첫 노크를 0 ms로
         opened = recognize(taps_ms)
         show(leds, "green" if opened else "red")
 
-        line1, line2 = lcd_lines(taps_ms)         # 자유 기능: 리듬 그림과 피드백
-        lcd_show(lcd, line1, line2)
+        lcd_result(lcd, taps_ms)                  # 자유 기능: 리듬 그림과 피드백
 
         attempt += 1
         print(describe(taps_ms, title=f"시도 {attempt}"))
-        print(f"  LCD: {line1} | {line2}")
+        print("  LCD: {} | {}".format(*lcd_lines(taps_ms)))
+        if pixel_text(taps_ms):
+            print(f"  LCD 눈금(픽셀): {pixel_text(taps_ms)}")
+        if lcd is not None:
+            print(f"  (버튼 직후 {blind_ms:.0f} ms는 LCD에 안내 글을 쓰느라 노크를 받지 않음)")
         if pressed_taps:
             print(f"  (첫 노크는 버튼을 누르고 {pressed_taps[0]:.0f} ms 뒤)")
         if log_path:

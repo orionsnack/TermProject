@@ -21,6 +21,8 @@ class FakeLcdBus:
         self.high_nibble = None
         self.cursor = 0
         self.memory = {}          # LCD 메모리 주소 → 글자
+        self.glyph_memory = {}    # 사용자 정의 글자 메모리 주소 → 5비트 줄
+        self.glyph_cursor = None  # None이면 화면 메모리에 쓰는 중
         self.commands = []
         self.backlight_always_on = True
         self.closed = False
@@ -43,15 +45,26 @@ class FakeLcdBus:
         byte = (self.high_nibble << 4) | nibble
         self.high_nibble = None
         if rs:
-            self.memory[self.cursor] = chr(byte)
-            self.cursor += 1
+            if self.glyph_cursor is not None:
+                self.glyph_memory[self.glyph_cursor] = byte
+                self.glyph_cursor += 1
+            else:
+                self.memory[self.cursor] = chr(byte)
+                self.cursor += 1
         else:
             self.commands.append(byte)
             if byte == 0x01:
                 self.memory.clear()
                 self.cursor = 0
+                self.glyph_cursor = None
             elif byte & 0x80:
                 self.cursor = byte & 0x7F
+                self.glyph_cursor = None
+            elif byte & 0x40:
+                self.glyph_cursor = byte & 0x3F
+
+    def glyph(self, number):
+        return tuple(self.glyph_memory.get(number * 8 + row, 0) for row in range(8))
 
     def line(self, start):
         return "".join(self.memory.get(start + i, " ") for i in range(16))
@@ -99,6 +112,48 @@ class Driver(unittest.TestCase):
     def test_unsupported_character(self):
         self.lcd.show("가", "")
         self.assertEqual(self.bus.line(0x00), "?" + " " * 15)
+
+    def test_message_clears_and_writes_first_line_only(self):
+        self.lcd.show("X--X-----X--X", "PASS  MID -15%")
+        with mock.patch("time.sleep"):
+            self.lcd.message("LISTENING...")
+        self.assertEqual(self.bus.line(0x00), "LISTENING...    ")
+        self.assertEqual(self.bus.line(0x40), " " * 16)
+
+    def test_message_is_much_shorter_than_show(self):
+        def count_writes(action):
+            with mock.patch.object(self.bus, "write_byte", wraps=self.bus.write_byte) as spy, \
+                    mock.patch("time.sleep"):
+                action()
+            return spy.call_count
+        quick = count_writes(lambda: self.lcd.message("LISTENING..."))
+        full = count_writes(lambda: self.lcd.show("LISTENING...", ""))
+        self.assertLess(quick, full / 2)
+
+    def test_define_glyph_then_show(self):
+        rows = (0b10000, 0b10000, 0, 0b00100, 0b00100, 0b00100, 0b00100, 0b11111)
+        self.lcd.define_glyph(0, (0, 0, 0, 0, 0, 0, 0, 0b11111))
+        self.lcd.define_glyph(3, rows)
+        self.lcd.show(chr(3) + chr(0) * 15, "MID 21% SHORT")
+        self.assertEqual(self.bus.glyph(3), rows)
+        self.assertEqual(self.bus.glyph(0), (0, 0, 0, 0, 0, 0, 0, 0b11111))
+        # 글자 그림을 등록한 뒤에도 글자는 화면 메모리에 제대로 들어가야 한다
+        self.assertEqual(self.bus.memory[0], chr(3))
+        self.assertEqual(self.bus.memory[1], chr(0))
+        self.assertEqual(self.bus.line(0x40), "MID 21% SHORT   ")
+
+    def test_fine_picture_round_trip(self):
+        # feedback.py가 만든 그림을 LCD에 보내고, 가짜 LCD 메모리에서 다시 읽어 비교한다
+        from feedback import fine_picture
+        line, glyphs = fine_picture([0, 483, 1324, 1828])
+        for number, rows in enumerate(glyphs):
+            self.lcd.define_glyph(number, rows)
+        self.lcd.show(line, "PASS  MID -15%")
+        ticks = []
+        for column in range(16):
+            rows = self.bus.glyph(ord(self.bus.memory[column]))
+            ticks += [column * 5 + p for p in range(5) if rows[3] & (0b10000 >> p)]
+        self.assertEqual(ticks, [0, 15, 40, 56])
 
     def test_clear(self):
         self.lcd.show("READY", "PRESS BUTTON")

@@ -20,6 +20,7 @@ EN = 0x04
 BACKLIGHT = 0x08
 
 CLEAR = 0x01                 # 화면 지우기
+SET_GLYPH = 0x40             # 사용자 정의 글자를 저장할 위치 지정 (글자 번호 x 8을 더한다)
 ENTRY_MODE = 0x06            # 글자를 쓸 때마다 커서를 오른쪽으로
 DISPLAY_ON = 0x0C            # 화면 켜기, 커서 숨김
 FOUR_BIT_TWO_LINES = 0x28    # 4비트 모드, 2줄
@@ -57,17 +58,37 @@ class LCD1602:
     def _command(self, byte):
         self._send(byte, 0)
 
+    def _write(self, text):
+        """현재 위치부터 글자를 쓴다. chr(0)~chr(7)은 define_glyph로 등록한 글자다."""
+        for char in text:
+            code = ord(char)
+            if not (code < 8 or 0x20 <= code < 0x7F):
+                code = ord("?")        # 한글처럼 LCD에 없는 글자
+            self._send(code, RS)
+
     def clear(self):
         self._command(CLEAR)
         time.sleep(0.002)      # 지우기는 다른 명령보다 오래 걸린다
+
+    def message(self, text):
+        """화면을 지우고 윗줄에 짧은 글만 쓴다. 두 줄을 다 채우는 show()보다 빨리 끝난다."""
+        self.clear()
+        self._write(text[:WIDTH])
+
+    def define_glyph(self, number, rows):
+        """직접 그린 글자를 등록한다. number는 0~7, rows는 줄마다 5비트 숫자 8개.
+
+        등록한 글자는 chr(number)를 써서 화면에 찍는다.
+        """
+        self._command(SET_GLYPH | (number << 3))
+        for row in rows:
+            self._send(row & 0x1F, RS)
 
     def show(self, line1, line2=""):
         """두 줄을 쓴다. 16글자보다 짧으면 빈칸으로 채워서 이전 글자를 덮는다."""
         for start, text in zip(LINE_START, (line1, line2)):
             self._command(start)
-            for char in text[:WIDTH].ljust(WIDTH):
-                code = ord(char)
-                self._send(code if 0x20 <= code < 0x7F else ord("?"), RS)
+            self._write(text[:WIDTH].ljust(WIDTH))
 
     def close(self):
         self.bus.close()

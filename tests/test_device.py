@@ -30,6 +30,12 @@ class FakeLcd:
     def show(self, line1, line2=""):
         self.calls.append((time.monotonic(), "show", (line1, line2)))
 
+    def message(self, text):
+        self.calls.append((time.monotonic(), "message", text))
+
+    def define_glyph(self, number, rows):
+        self.calls.append((time.monotonic(), "glyph", number))
+
     def clear(self):
         self.calls.append((time.monotonic(), "clear", None))
 
@@ -120,21 +126,45 @@ class DeviceFlow(unittest.TestCase):
             self.assertTrue(lines[1].endswith(",open,테스트"))
             self.assertTrue(lines[2].endswith(",open,,lock,테스트"))
 
-        # LCD: 시작 안내 → (지우기 → 결과) 두 번
-        actions = [(action, text) for _, action, text in self.lcd.calls]
-        self.assertEqual(actions[0], ("show", ("READY", "PRESS BUTTON")))
-        self.assertEqual([action for action, _ in actions[1:]],
-                         ["clear", "show", "clear", "show"])
-        first_result, second_result = actions[2][1], actions[4][1]
-        self.assertEqual(first_result[0].count("X"), 4)
+        # LCD: 시작 안내 → (듣는 중 안내 → 결과) 두 번
+        calls = [(action, text) for _, action, text in self.lcd.calls if action != "glyph"]
+        self.assertEqual(calls[0], ("show", ("READY", "PRESS BUTTON")))
+        self.assertEqual([action for action, _ in calls[1:]],
+                         ["message", "show", "message", "show"])
+        self.assertEqual(calls[1][1], "LISTENING...")
+        self.assertEqual(calls[3][1], "LISTENING...")
+        first_result, second_result = calls[2][1], calls[4][1]
+        self.assertEqual(len(first_result[0]), 16)             # 픽셀 그림은 16칸을 다 쓴다
         self.assertTrue(first_result[1].startswith("PASS"))
         self.assertEqual(second_result, ("LOCKED", "0 KNOCKS NEED 4"))
 
-        # 노크를 받는 동안에는 LCD에 아무것도 쓰지 않아야 한다
+        # 글자 그림은 결과를 쓰기 직전에만 등록한다 (첫 시도에서만, 0번부터 차례로)
+        glyph_numbers = [text for _, action, text in self.lcd.calls if action == "glyph"]
+        self.assertEqual(glyph_numbers, list(range(len(glyph_numbers))))
+        self.assertGreater(len(glyph_numbers), 0)
+
+        # 안내 글은 버튼을 누른 직후에 쓰고, 그 뒤 노크를 받는 동안에는 LCD를 건드리지 않는다
         for pressed_at in self.presses:
+            messages = [at for at, action, _ in self.lcd.calls
+                        if action == "message" and pressed_at <= at < pressed_at + 0.2]
+            self.assertEqual(len(messages), 1)
             during = [action for at, action, _ in self.lcd.calls
                       if pressed_at + 0.2 < at < pressed_at + window_s - 0.1]
             self.assertEqual(during, [])
+
+    def test_window_is_counted_from_button_press(self):
+        # LCD에 안내 글을 쓰는 데 시간이 걸려도 3초(여기서는 0.6초)는 버튼을 누른 순간부터다
+        class SlowLcd(FakeLcd):
+            def message(self, text):
+                time.sleep(0.15)
+                super().message(text)
+
+        with mock.patch.object(config, "WINDOW_S", 0.6):
+            pressed_at = time.monotonic()
+            SlowLcd().message("LISTENING...")
+            main.listen(self.sensor, (0.0, 0.0, 1.0), pressed_at)
+            elapsed = time.monotonic() - pressed_at
+        self.assertAlmostEqual(elapsed, 0.6, delta=0.05)
 
 
 if __name__ == "__main__":
