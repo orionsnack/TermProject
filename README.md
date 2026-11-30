@@ -31,6 +31,7 @@ main.py        실물 모드 (버튼 + LED + 센서)
 replay.py      재생 모드 (기록된 노크 시각으로 판정만, PC에서 실행 가능)
 monitor.py     임계값 정할 때 쓰는 변화량 실시간 표시
 stats.py       실험 기록에서 거부율·오승인율 계산
+experiment.py  실험 모드: 정해 둔 순서대로 시도를 받고 보고서용 표를 만듦
 data/          예시 입력 (과제 예시 표 포함)
 tests/         단위 테스트
 docs/          배선, 알고리즘, 튜닝, 실험, 보고서 체크리스트
@@ -65,9 +66,9 @@ i2cdetect -y 1                       # 53이 보이면 센서, 27(또는 3f)이 
 python3 main.py                                        # 실물 모드
 python3 replay.py --file logs/trials.csv               # 재생 모드 (실물 모드가 남긴 기록을 다시 판정)
 python3 monitor.py                                     # 임계값 조정용
-python3 main.py --expect open --note "등록 리듬"       # 실험 기록 (등록 리듬)
-python3 main.py --expect lock --note "같은 간격"       # 실험 기록 (다른 리듬)
-python3 stats.py                                       # 거부율·오승인율 계산
+python3 experiment.py                                  # 실험: 거부율·오승인율 (등록 10 + 다른 리듬 10)
+python3 experiment.py --plan feedback                  # 실험: 자유 기능 검증 (피드백 없이 10 + 있게 10)
+python3 stats.py data/experiment-errors-1201-1400.csv  # 기록 파일로 오류율 다시 계산
 ```
 
 실물 모드와 재생 모드는 같은 `rhythm.recognize()`를 쓴다.

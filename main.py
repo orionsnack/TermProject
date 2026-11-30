@@ -138,45 +138,68 @@ def append_log(path, expected, taps_ms, opened, note):
         })
 
 
-def run(sensor, button, leds, expected="", note="", log_path=None, max_attempts=None,
-        lcd=None):
-    """장치의 전체 동작. 하드웨어 객체를 받아서 돌기 때문에 가짜 장치로도 시험할 수 있다."""
+def prepare(sensor, leds):
+    """빨간불을 켜고 기준값을 잰다. 기준값을 돌려준다."""
     show(leds, "red")
     print(f"기준값 측정 중 ({config.BASELINE_S}초). 브레드보드를 건드리지 마세요.")
     baseline = read_baseline(sensor)
     print("기준값(g): " + ", ".join(f"{v:+.3f}" for v in baseline))
     print(f"임계값(g): 높음 {config.THRESHOLD_HIGH_G} / 낮음 {config.THRESHOLD_LOW_G}")
+    return baseline
+
+
+def attempt_once(sensor, button, leds, baseline, lcd=None, show_feedback=True):
+    """버튼 한 번 → 3초 동안 노크 받기 → 판정 → LED와 LCD 표시.
+
+    show_feedback이 False면 LCD에 리듬 그림과 문구를 띄우지 않는다 (실험용).
+    (노크 시각, 열림 여부, 버튼 기준 노크 시각, LCD 때문에 못 들은 시간 ms)를 돌려준다.
+    """
+    button.wait_for_release()
+    button.wait_for_press()
+    pressed_at = time.monotonic()             # 3초는 버튼을 누른 이 순간부터 센다
+
+    show(leds, "yellow")
+    # LCD는 센서와 같은 I2C 선을 쓴다. LCD에 쓰는 동안에는 센서를 못 읽으므로
+    # 안내 글은 버튼을 누른 직후에 한 번만 쓰고, 결과는 판정이 끝난 뒤에 쓴다.
+    lcd_message(lcd, LISTENING_TEXT)
+    blind_ms = (time.monotonic() - pressed_at) * 1000
+    pressed_taps = listen(sensor, baseline, pressed_at)   # 입력 중에는 버튼을 보지 않으므로 다시 눌러도 영향 없음
+
+    taps_ms = to_relative(pressed_taps)       # 첫 노크를 0 ms로
+    opened = recognize(taps_ms)
+    show(leds, "green" if opened else "red")
+
+    if show_feedback:
+        lcd_result(lcd, taps_ms)              # 자유 기능: 리듬 그림과 피드백
+    else:
+        lcd_show(lcd, "RESULT ON LED", "")
+    return taps_ms, opened, pressed_taps, blind_ms
+
+
+def print_attempt(title, taps_ms, pressed_taps, blind_ms, lcd=None):
+    """한 번의 시도를 터미널에 자세히 찍는다."""
+    print(describe(taps_ms, title=title))
+    print("  LCD: {} | {}".format(*lcd_lines(taps_ms)))
+    if pixel_text(taps_ms):
+        print(f"  LCD 눈금(픽셀): {pixel_text(taps_ms)}")
+    if lcd is not None:
+        print(f"  (버튼 직후 {blind_ms:.0f} ms는 LCD에 안내 글을 쓰느라 노크를 받지 않음)")
+    if pressed_taps:
+        print(f"  (첫 노크는 버튼을 누르고 {pressed_taps[0]:.0f} ms 뒤)")
+
+
+def run(sensor, button, leds, expected="", note="", log_path=None, max_attempts=None,
+        lcd=None):
+    """장치의 전체 동작. 하드웨어 객체를 받아서 돌기 때문에 가짜 장치로도 시험할 수 있다."""
+    baseline = prepare(sensor, leds)
     lcd_show(lcd, "READY", "PRESS BUTTON")
 
     attempt = 0
     while max_attempts is None or attempt < max_attempts:
         print(f"\n버튼을 누르면 {config.WINDOW_S:g}초 동안 노크를 받습니다. (종료: Ctrl+C)")
-        button.wait_for_release()
-        button.wait_for_press()
-        pressed_at = time.monotonic()             # 3초는 버튼을 누른 이 순간부터 센다
-
-        show(leds, "yellow")
-        # LCD는 센서와 같은 I2C 선을 쓴다. LCD에 쓰는 동안에는 센서를 못 읽으므로
-        # 안내 글은 버튼을 누른 직후에 한 번만 쓰고, 결과는 판정이 끝난 뒤에 쓴다.
-        lcd_message(lcd, LISTENING_TEXT)
-        blind_ms = (time.monotonic() - pressed_at) * 1000
-        pressed_taps = listen(sensor, baseline, pressed_at)   # 입력 중에는 버튼을 보지 않으므로 다시 눌러도 영향 없음
-
-        taps_ms = to_relative(pressed_taps)       # 첫 노크를 0 ms로
-        opened = recognize(taps_ms)
-        show(leds, "green" if opened else "red")
-
-        lcd_result(lcd, taps_ms)                  # 자유 기능: 리듬 그림과 피드백
-
+        taps_ms, opened, pressed_taps, blind_ms = attempt_once(sensor, button, leds, baseline, lcd)
         attempt += 1
-        print(describe(taps_ms, title=f"시도 {attempt}"))
-        print("  LCD: {} | {}".format(*lcd_lines(taps_ms)))
-        if pixel_text(taps_ms):
-            print(f"  LCD 눈금(픽셀): {pixel_text(taps_ms)}")
-        if lcd is not None:
-            print(f"  (버튼 직후 {blind_ms:.0f} ms는 LCD에 안내 글을 쓰느라 노크를 받지 않음)")
-        if pressed_taps:
-            print(f"  (첫 노크는 버튼을 누르고 {pressed_taps[0]:.0f} ms 뒤)")
+        print_attempt(f"시도 {attempt}", taps_ms, pressed_taps, blind_ms, lcd)
         if log_path:
             append_log(log_path, expected, taps_ms, opened, note)
 
@@ -191,9 +214,8 @@ def parse_args():
     return parser.parse_args()
 
 
-def main():
-    args = parse_args()
-
+def open_hardware():
+    """센서, 버튼, LED, LCD를 연다. 라즈베리파이에서만 동작한다."""
     # 라즈베리파이 전용 라이브러리는 여기서 불러온다.
     # (이 파일의 다른 함수는 PC에서도 불러서 테스트할 수 있게 하려고)
     from gpiozero import LED, Button
@@ -206,20 +228,28 @@ def main():
         "green": LED(config.PIN_LED_GREEN),
     }
     button = Button(config.PIN_BUTTON, pull_up=True)
-    lcd = open_lcd()
+    return sensor, button, leds, open_lcd()
 
+
+def close_hardware(sensor, leds, lcd):
+    for led in leds.values():
+        led.off()
+    lcd_clear(lcd)
+    if lcd is not None:
+        lcd.close()
+    sensor.close()
+
+
+def main():
+    args = parse_args()
+    sensor, button, leds, lcd = open_hardware()
     try:
         run(sensor, button, leds, expected=args.expect, note=args.note,
             log_path=None if args.no_log else args.log, lcd=lcd)
     except KeyboardInterrupt:
         print("\n종료합니다.")
     finally:
-        for led in leds.values():
-            led.off()
-        lcd_clear(lcd)
-        if lcd is not None:
-            lcd.close()
-        sensor.close()
+        close_hardware(sensor, leds, lcd)
 
 
 if __name__ == "__main__":

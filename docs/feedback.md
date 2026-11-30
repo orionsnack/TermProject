@@ -167,13 +167,13 @@ python3 replay.py --file data/feedback_cases.csv
 
 ### 시험 3. 연습에 도움이 되는가
 
-리듬을 처음 쳐 보는 사람이 LCD를 가리고 10번, LCD를 보면서 10번 친 뒤 거부율을 비교한다.
+리듬을 처음 쳐 보는 사람이 피드백 없이 10번, 피드백을 보면서 10번 친 뒤 거부율을 비교한다.
 
 ```bash
-python3 main.py --expect open --note "피드백 없음"
-python3 main.py --expect open --note "피드백 있음"
-python3 stats.py
+python3 experiment.py --plan feedback
 ```
+
+"피드백 없음" 구간에서는 LCD에 `RESULT ON LED`만 뜨고 터미널에도 간격이 찍히지 않는다. 끝나면 `data/experiment-feedback-<날짜시각>.md`에 아래 표가 채워져 나온다.
 
 | 조건 | 시도 | 열림 | 잠김 | 거부율 |
 |---|---|---|---|---|

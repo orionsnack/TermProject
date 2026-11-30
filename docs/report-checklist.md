@@ -22,7 +22,7 @@
 
 ### 3. 실험 결과와 해석
 
-- [ ] 등록 리듬 / 다른 리듬별 시도 횟수, 열림 횟수, 잠김 횟수 표 → `python3 stats.py`
+- [ ] 등록 리듬 / 다른 리듬별 시도 횟수, 열림 횟수, 잠김 횟수 표 → `python3 experiment.py`가 만든 `data/experiment-errors-*.md`
 - [ ] 거부율과 오승인율 (백분율)
 - [ ] 두 비율을 근거로 한 해석
 
@@ -39,7 +39,7 @@
 - [ ] 가산점을 신청한다면: 기능의 목적과 사용 상황, 직접 구현한 코드 설명, 시험 방법과 결과 → [feedback.md](feedback.md)
   - [ ] 시험 1 (문구 정확도): `python3 replay.py --file data/feedback_cases.csv`
   - [ ] 시험 2 (실물 화면 일치): LCD 사진
-  - [ ] 시험 3 (피드백 유무에 따른 거부율 비교)
+  - [ ] 시험 3 (피드백 유무에 따른 거부율 비교): `python3 experiment.py --plan feedback`
 
 ## 제출물 (12월 9일)
 
