@@ -136,7 +136,7 @@ class DeviceFlow(unittest.TestCase):
         first_result, second_result = calls[2][1], calls[4][1]
         self.assertEqual(len(first_result[0]), 16)             # 픽셀 그림은 16칸을 다 쓴다
         self.assertTrue(first_result[1].startswith("PASS"))
-        self.assertEqual(second_result, ("LOCKED", "0 KNOCKS NEED 4"))
+        self.assertEqual(second_result, ("FAIL", "0 KNOCKS NEED 4"))
 
         # 글자 그림은 결과를 쓰기 직전에만 등록한다 (첫 시도에서만, 0번부터 차례로)
         glyph_numbers = [text for _, action, text in self.lcd.calls if action == "glyph"]

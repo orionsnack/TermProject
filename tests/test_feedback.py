@@ -108,14 +108,14 @@ class PixelPicture(unittest.TestCase):
 
     def test_screen_switch(self):
         taps = [0, 207, 445, 697]
-        self.assertEqual(lcd_screen(taps, fine=False), ("X--X--X--X", "MID 48% SHORT", []))
+        self.assertEqual(lcd_screen(taps, fine=False), ("X--X--X--X", "FAIL  MID -48%", []))
         line1, line2, glyphs = lcd_screen(taps, fine=True)
         self.assertEqual((line1, glyphs), fine_picture(taps))
-        self.assertEqual(line2, "MID 48% SHORT")
+        self.assertEqual(line2, "FAIL  MID -48%")
 
     def test_wrong_count_has_no_picture(self):
-        self.assertEqual(lcd_screen([0, 200, 600], fine=True), ("LOCKED", "3 KNOCKS NEED 4", []))
-        self.assertEqual(lcd_screen(None, fine=True), ("LOCKED", "0 KNOCKS NEED 4", []))
+        self.assertEqual(lcd_screen([0, 200, 600], fine=True), ("FAIL", "3 KNOCKS NEED 4", []))
+        self.assertEqual(lcd_screen(None, fine=True), ("FAIL", "0 KNOCKS NEED 4", []))
 
     def test_pixel_text(self):
         self.assertEqual(pixel_text([0, 483, 1324, 1828]), "0, 15, 40, 56 (목표 0, 15, 45, 60)")
@@ -135,17 +135,17 @@ class Message(unittest.TestCase):
 
     def test_middle_short(self):
         # 실제 장치에서 잠겼던 시도: 같은 간격으로 네 번
-        self.assertEqual(feedback_line([0, 207, 445, 697]), "MID 48% SHORT")
-        self.assertEqual(feedback_line(taps_from_gaps(180, 300, 220)), "MID 25% SHORT")
+        self.assertEqual(feedback_line([0, 207, 445, 697]), "FAIL  MID -48%")
+        self.assertEqual(feedback_line(taps_from_gaps(180, 300, 220)), "FAIL  MID -25%")
 
     def test_middle_long(self):
-        self.assertEqual(feedback_line(taps_from_gaps(200, 520, 200)), "MID 30% LONG")
+        self.assertEqual(feedback_line(taps_from_gaps(200, 520, 200)), "FAIL  MID +30%")
 
     def test_first_longer_than_last(self):
-        self.assertEqual(feedback_line(taps_from_gaps(310, 500, 190)), "1ST 24% LONG")
+        self.assertEqual(feedback_line(taps_from_gaps(310, 500, 190)), "FAIL  1ST +24%")
 
     def test_last_longer_than_first(self):
-        self.assertEqual(feedback_line(taps_from_gaps(190, 500, 310)), "3RD 24% LONG")
+        self.assertEqual(feedback_line(taps_from_gaps(190, 500, 310)), "FAIL  3RD +24%")
 
     def test_boundary_pass_shows_20(self):
         self.assertEqual(feedback_line(taps_from_gaps(200, 320, 200)), "PASS  MID -20%")
@@ -154,25 +154,25 @@ class Message(unittest.TestCase):
 
     def test_just_outside_never_shows_20(self):
         # 20.25 % 벗어남. 반올림하면 20이지만 잠김이므로 21로 보여 준다
-        self.assertEqual(feedback_line(taps_from_gaps(200, 319, 200)), "MID 21% SHORT")
-        self.assertEqual(feedback_line(taps_from_gaps(200, 481, 200)), "MID 21% LONG")
+        self.assertEqual(feedback_line(taps_from_gaps(200, 319, 200)), "FAIL  MID -21%")
+        self.assertEqual(feedback_line(taps_from_gaps(200, 481, 200)), "FAIL  MID +21%")
 
 
 class WrongCount(unittest.TestCase):
     def test_no_knock(self):
-        self.assertEqual(lcd_lines([]), ("LOCKED", "0 KNOCKS NEED 4"))
-        self.assertEqual(lcd_lines(None), ("LOCKED", "0 KNOCKS NEED 4"))
+        self.assertEqual(lcd_lines([]), ("FAIL", "0 KNOCKS NEED 4"))
+        self.assertEqual(lcd_lines(None), ("FAIL", "0 KNOCKS NEED 4"))
 
     def test_one_knock(self):
-        self.assertEqual(lcd_lines([0]), ("LOCKED", "1 KNOCK NEED 4"))
+        self.assertEqual(lcd_lines([0]), ("FAIL", "1 KNOCK NEED 4"))
 
     def test_three_and_five(self):
-        self.assertEqual(lcd_lines([0, 200, 600]), ("LOCKED", "3 KNOCKS NEED 4"))
-        self.assertEqual(lcd_lines([0, 200, 600, 800, 1000]), ("LOCKED", "5 KNOCKS NEED 4"))
+        self.assertEqual(lcd_lines([0, 200, 600]), ("FAIL", "3 KNOCKS NEED 4"))
+        self.assertEqual(lcd_lines([0, 200, 600, 800, 1000]), ("FAIL", "5 KNOCKS NEED 4"))
 
     def test_bad_order(self):
-        self.assertEqual(lcd_lines([0, 200, 200, 800]), ("LOCKED", "BAD TIME ORDER"))
-        self.assertEqual(lcd_lines([0, 600, 200, 800]), ("LOCKED", "BAD TIME ORDER"))
+        self.assertEqual(lcd_lines([0, 200, 200, 800]), ("FAIL", "BAD TIME ORDER"))
+        self.assertEqual(lcd_lines([0, 600, 200, 800]), ("FAIL", "BAD TIME ORDER"))
 
 
 class AlwaysConsistent(unittest.TestCase):
@@ -186,6 +186,7 @@ class AlwaysConsistent(unittest.TestCase):
             self.assertLessEqual(len(line1), LCD_WIDTH, msg=taps)
             self.assertLessEqual(len(line2), LCD_WIDTH, msg=taps)
             self.assertEqual(line2.startswith("PASS"), recognize(taps), msg=taps)
+            self.assertEqual(line2.startswith("FAIL"), not recognize(taps), msg=taps)
             self.assertTrue(line1.isascii() and line2.isascii(), msg=taps)
 
     def test_fail_never_reports_within_tolerance(self):
@@ -194,8 +195,9 @@ class AlwaysConsistent(unittest.TestCase):
             taps = taps_from_gaps(*(rng.randint(100, 600) for _ in range(3)))
             if recognize(taps):
                 continue
-            percent = int(feedback_line(taps).split()[1].rstrip("%"))
-            self.assertGreater(percent, 20, msg=taps)
+            verdict, _, amount = feedback_line(taps).split()
+            self.assertEqual(verdict, "FAIL", msg=taps)
+            self.assertGreater(int(amount.strip("+-%")), 20, msg=taps)
 
 
 if __name__ == "__main__":

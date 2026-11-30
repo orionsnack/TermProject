@@ -3,7 +3,8 @@
 윗줄   두드린 리듬을 그린 그림. 한 박이 글자 3칸(= 15픽셀)이 되게 맞춘다.
        글자로 그리면   X--X-----X--X   (X = 노크, - = 쉬는 구간)
        픽셀로 그리면 같은 폭 안에서 5배 촘촘하게, 목표 위치와 나란히 보인다.
-아랫줄 통과 여부와, 가장 많이 어긋난 간격이 얼마나 길거나 짧았는지.
+아랫줄 통과 여부(PASS / FAIL)와, 가장 많이 어긋난 간격이 얼마나 길거나 짧았는지.
+       예) PASS  MID -15%   FAIL  MID -48%   (-는 짧음, +는 김)
 
 판정 자체는 rhythm.recognize()에 맡기고, 여기서는 보여 줄 내용만 만든다.
 센서나 LCD를 쓰지 않으므로 PC에서 그대로 실행하고 테스트할 수 있다.
@@ -137,15 +138,16 @@ def feedback_line(taps_ms):
         name, error = ("1ST", edge_error) if edge_error > 0 else ("3RD", -edge_error)
     percent = rounded_percent(error, two_beats)
 
+    sign = "+" if error > 0 else "-"         # +는 목표보다 김, -는 짧음
+
     if recognize(taps_ms):
         if percent == 0:
             return "PASS  PERFECT"
-        sign = "+" if error > 0 else "-"
         return f"PASS  {name} {sign}{min(percent, TOLERANCE_PERCENT)}%"
 
     # 잠김인데 반올림 때문에 20 %로 보이면 헷갈리므로 최소 21 %로 표시한다.
     percent = max(percent, TOLERANCE_PERCENT + 1)
-    return f"{name} {percent}% {'LONG' if error > 0 else 'SHORT'}"
+    return f"FAIL  {name} {sign}{percent}%"
 
 
 # ── 두 줄 합치기 ──────────────────────────────────────────────────────
@@ -159,9 +161,9 @@ def lcd_lines(taps_ms):
 
     if len(taps) != TAP_COUNT:
         knocks = "KNOCK" if len(taps) == 1 else "KNOCKS"
-        return "LOCKED", f"{len(taps)} {knocks} NEED {TAP_COUNT}"[:LCD_WIDTH]
+        return "FAIL", f"{len(taps)} {knocks} NEED {TAP_COUNT}"[:LCD_WIDTH]
     if not is_valid(taps):
-        return "LOCKED", "BAD TIME ORDER"
+        return "FAIL", "BAD TIME ORDER"
     return rhythm_line(taps), feedback_line(taps)[:LCD_WIDTH]
 
 

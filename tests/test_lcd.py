@@ -95,14 +95,14 @@ class Driver(unittest.TestCase):
         self.assertTrue(self.bus.backlight_always_on)
 
     def test_show_two_lines(self):
-        self.lcd.show("X--X--X--X", "MID 48% SHORT")
+        self.lcd.show("X--X--X--X", "FAIL  MID -48%")
         self.assertEqual(self.bus.line(0x00), "X--X--X--X      ")
-        self.assertEqual(self.bus.line(0x40), "MID 48% SHORT   ")
+        self.assertEqual(self.bus.line(0x40), "FAIL  MID -48%  ")
 
     def test_shorter_text_erases_old_text(self):
         self.lcd.show("X--X-----X--X", "PASS  MID -15%")
-        self.lcd.show("LOCKED", "3 KNOCKS NEED 4")
-        self.assertEqual(self.bus.line(0x00), "LOCKED          ")
+        self.lcd.show("FAIL", "3 KNOCKS NEED 4")
+        self.assertEqual(self.bus.line(0x00), "FAIL            ")
         self.assertEqual(self.bus.line(0x40), "3 KNOCKS NEED 4 ")
 
     def test_long_text_is_cut(self):
@@ -134,13 +134,13 @@ class Driver(unittest.TestCase):
         rows = (0b10000, 0b10000, 0, 0b00100, 0b00100, 0b00100, 0b00100, 0b11111)
         self.lcd.define_glyph(0, (0, 0, 0, 0, 0, 0, 0, 0b11111))
         self.lcd.define_glyph(3, rows)
-        self.lcd.show(chr(3) + chr(0) * 15, "MID 21% SHORT")
+        self.lcd.show(chr(3) + chr(0) * 15, "FAIL  MID -21%")
         self.assertEqual(self.bus.glyph(3), rows)
         self.assertEqual(self.bus.glyph(0), (0, 0, 0, 0, 0, 0, 0, 0b11111))
         # 글자 그림을 등록한 뒤에도 글자는 화면 메모리에 제대로 들어가야 한다
         self.assertEqual(self.bus.memory[0], chr(3))
         self.assertEqual(self.bus.memory[1], chr(0))
-        self.assertEqual(self.bus.line(0x40), "MID 21% SHORT   ")
+        self.assertEqual(self.bus.line(0x40), "FAIL  MID -21%  ")
 
     def test_fine_picture_round_trip(self):
         # feedback.py가 만든 그림을 LCD에 보내고, 가짜 LCD 메모리에서 다시 읽어 비교한다
