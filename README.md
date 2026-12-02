@@ -131,6 +131,6 @@ sudo systemctl start knocklab                # 다시 자동 실행
 | 피드백 문구 (`feedback.py`) | PC 테스트 통과 |
 | LCD 드라이버 (`lcd.py`) | 픽셀 그림, `LISTENING...`, `PASS`/`FAIL` 문구까지 실물에서 동작 (12.02) |
 | 시작 신호, 종료 처리 | 가짜 장치로 실제 프로세스를 띄워 확인 |
-| 자동 실행 (`install_autostart.sh`) | 서비스 파일 형식 검사 통과. **실제 라즈베리파이 설치와 부팅은 아직 안 해 봄** |
+| 자동 실행 (`install_autostart.sh --boot-leds`) | 실물에서 설치 후 전원 직후 LED 3개 → 하나씩 → 빨강 대기 → 정상 동작 확인 (12.02) |
 
 실물에서 확인한 뒤 이 표를 고친다.
