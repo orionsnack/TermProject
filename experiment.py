@@ -19,8 +19,8 @@ from datetime import datetime
 
 import config
 from display import describe
-from main import (append_log, attempt_once, close_hardware, lcd_show, open_hardware,
-                  prepare, print_attempt)
+from main import (append_log, attempt_once, close_hardware, exit_on_sigterm, lcd_show,
+                  open_hardware, prepare, print_attempt)
 from stats import percent
 
 RESULT_HOLD_S = 2.5     # 결과를 보여 준 뒤 다음 안내로 넘어가기 전 기다리는 시간
@@ -182,7 +182,7 @@ def run_experiment(sensor, button, leds, plan, plan_name, out_base, lcd=None):
     results = []
     complete = False
     try:
-        baseline = prepare(sensor, leds)
+        baseline = prepare(sensor, leds, lcd)
         current = None
         for number, block, index in trials(plan):
             if block is not current:
@@ -236,6 +236,7 @@ def main():
     out_base = args.out or os.path.join(
         "data", f"experiment-{args.plan}-{datetime.now():%m%d-%H%M}")
 
+    exit_on_sigterm()
     sensor, button, leds, lcd = open_hardware()
     try:
         summary = run_experiment(sensor, button, leds, plan, args.plan, out_base, lcd)

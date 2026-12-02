@@ -3,8 +3,11 @@
     python3 main.py
     python3 main.py --expect open --note "등록 리듬"     # 실험 기록용
 
+자동 실행을 등록하면(scripts/install_autostart.sh) 전원을 넣을 때마다 이 파일이 저절로 실행된다.
+
 동작
-  빨강(잠김) → 버튼 → 노랑(3초 동안 노크 받기) → 초록(열림) 또는 빨강(잠김)
+  시작 신호(LED 하나씩 → 셋 다) → 빨강(잠김, 기준값 측정 후 대기)
+  → 버튼 → 노랑(3초 동안 노크 받기) → 초록(열림) 또는 빨강(잠김)
   결과는 다음 버튼을 누를 때까지 유지되고, 프로그램을 다시 켜지 않고 계속 쓸 수 있다.
 
 LCD가 연결되어 있으면 판정 뒤에 리듬 그림과 피드백을 띄운다 (자유 기능, feedback.py).
@@ -14,6 +17,8 @@ LCD가 없거나 통신이 안 되면 LCD 없이 그대로 동작한다.
 import argparse
 import csv
 import os
+import signal
+import sys
 import time
 from datetime import datetime
 
@@ -138,9 +143,22 @@ def append_log(path, expected, taps_ms, opened, note):
         })
 
 
-def prepare(sensor, leds):
+def boot_signal(leds, lcd=None):
+    """프로그램이 시작됐음을 알린다. LED를 하나씩 켠 뒤(각 LED 확인) 셋을 같이 켠다."""
+    print("시작 신호: LED 확인")
+    lcd_show(lcd, "POWER ON", "STARTING...")
+    for color in ("red", "yellow", "green"):
+        show(leds, color)
+        time.sleep(config.BOOT_STEP_S)
+    for led in leds.values():
+        led.on()
+    time.sleep(config.BOOT_ALL_ON_S)
+
+
+def prepare(sensor, leds, lcd=None):
     """빨간불을 켜고 기준값을 잰다. 기준값을 돌려준다."""
     show(leds, "red")
+    lcd_show(lcd, "CALIBRATING", "DON'T TOUCH")
     print(f"기준값 측정 중 ({config.BASELINE_S}초). 브레드보드를 건드리지 마세요.")
     baseline = read_baseline(sensor)
     print("기준값(g): " + ", ".join(f"{v:+.3f}" for v in baseline))
@@ -191,7 +209,7 @@ def print_attempt(title, taps_ms, pressed_taps, blind_ms, lcd=None):
 def run(sensor, button, leds, expected="", note="", log_path=None, max_attempts=None,
         lcd=None):
     """장치의 전체 동작. 하드웨어 객체를 받아서 돌기 때문에 가짜 장치로도 시험할 수 있다."""
-    baseline = prepare(sensor, leds)
+    baseline = prepare(sensor, leds, lcd)
     lcd_show(lcd, "READY", "PRESS BUTTON")
 
     attempt = 0
@@ -214,6 +232,9 @@ def parse_args():
     return parser.parse_args()
 
 
+SERVICE_NAME = "knocklab"     # scripts/install_autostart.sh가 등록하는 자동 실행 이름
+
+
 def open_hardware():
     """센서, 버튼, LED, LCD를 연다. 라즈베리파이에서만 동작한다."""
     # 라즈베리파이 전용 라이브러리는 여기서 불러온다.
@@ -221,14 +242,30 @@ def open_hardware():
     from gpiozero import LED, Button
     from adxl345 import ADXL345
 
-    sensor = ADXL345(config.I2C_BUS, config.ADXL345_ADDRESS, config.SAMPLE_RATE_HZ)
-    leds = {
-        "red": LED(config.PIN_LED_RED),
-        "yellow": LED(config.PIN_LED_YELLOW),
-        "green": LED(config.PIN_LED_GREEN),
-    }
-    button = Button(config.PIN_BUTTON, pull_up=True)
+    try:
+        sensor = ADXL345(config.I2C_BUS, config.ADXL345_ADDRESS, config.SAMPLE_RATE_HZ)
+        leds = {
+            "red": LED(config.PIN_LED_RED),
+            "yellow": LED(config.PIN_LED_YELLOW),
+            "green": LED(config.PIN_LED_GREEN),
+        }
+        button = Button(config.PIN_BUTTON, pull_up=True)
+    except Exception as error:
+        message = str(error).lower()
+        if "busy" in message or "in use" in message:
+            print("GPIO 핀을 다른 프로그램이 쓰고 있습니다. 자동 실행 중이면 먼저 멈추세요:\n"
+                  f"    sudo systemctl stop {SERVICE_NAME}")
+        raise
     return sensor, button, leds, open_lcd()
+
+
+def exit_on_sigterm():
+    """종료 신호(SIGTERM)를 받으면 Ctrl+C처럼 정리하고 끝낸다.
+
+    자동 실행을 멈출 때(systemctl stop)나 라즈베리파이를 끌 때 이 신호가 온다.
+    따로 처리하지 않으면 finally가 실행되지 않아 LED와 LCD가 켜진 채로 남는다.
+    """
+    signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))
 
 
 def close_hardware(sensor, leds, lcd):
@@ -242,8 +279,10 @@ def close_hardware(sensor, leds, lcd):
 
 def main():
     args = parse_args()
+    exit_on_sigterm()
     sensor, button, leds, lcd = open_hardware()
     try:
+        boot_signal(leds, lcd)
         run(sensor, button, leds, expected=args.expect, note=args.note,
             log_path=None if args.no_log else args.log, lcd=lcd)
     except KeyboardInterrupt:

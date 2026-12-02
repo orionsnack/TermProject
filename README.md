@@ -9,7 +9,9 @@
 
 | 상태 | LED | 설명 |
 |---|---|---|
-| 잠김 | 빨강 | 전원을 켠 직후, 또는 판정 결과가 잠김일 때 |
+| 전원 들어옴 (부팅 중) | 3개 모두 | 전원을 꽂고 리눅스가 켜지는 동안 ([자동 실행](docs/autostart.md)을 설치했을 때) |
+| 프로그램 시작 | 빨강 → 노랑 → 초록 → 3개 | LED를 하나씩 확인하고 시작을 알림 |
+| 잠김 | 빨강 | 시작이 끝난 뒤, 또는 판정 결과가 잠김일 때 |
 | 인식 중 | 노랑 | 버튼을 누른 순간부터 3초. 이 동안 두드린다 |
 | 열림 | 초록 | 등록 리듬으로 판정됐을 때 |
 
@@ -32,6 +34,7 @@ replay.py      재생 모드 (기록된 노크 시각으로 판정만, PC에서 
 monitor.py     임계값 정할 때 쓰는 변화량 실시간 표시
 stats.py       실험 기록에서 거부율·오승인율 계산
 experiment.py  실험 모드: 정해 둔 순서대로 시도를 받고 보고서용 표를 만듦
+scripts/       install_autostart.sh: 전원만 넣으면 main.py가 시작되게 등록
 data/          예시 입력 (과제 예시 표 포함)
 tests/         단위 테스트
 docs/          배선, 알고리즘, 튜닝, 실험, 보고서 체크리스트
@@ -73,6 +76,18 @@ python3 stats.py data/experiment-errors-1201-1400.csv  # 기록 파일로 오류
 
 실물 모드와 재생 모드는 같은 `rhythm.recognize()`를 쓴다.
 
+### 전원만 넣으면 시작하게 (자동 실행)
+
+한 번 설치하면 원격 셸에 들어가지 않아도 전원 케이블을 꽂기만 하면 장치가 켜진다. 자세한 내용은 [docs/autostart.md](docs/autostart.md).
+
+```bash
+./scripts/install_autostart.sh --boot-leds   # 자동 실행 등록 + 부팅 중 LED 표시 (한 번만)
+sudo reboot
+journalctl -u knocklab -f -o cat             # 실행 화면 보기 (매 시도 결과)
+sudo systemctl stop knocklab                 # 직접 실행하거나 실험하기 전에 멈추기
+sudo systemctl start knocklab                # 다시 자동 실행
+```
+
 ## 설정
 
 배선이나 임계값을 바꿀 때는 `config.py`만 고친다.
@@ -100,6 +115,7 @@ python3 stats.py data/experiment-errors-1201-1400.csv  # 기록 파일로 오류
 | [docs/algorithm.md](docs/algorithm.md) | 노크 검출과 리듬 판정 설명, 계산 예시 |
 | [docs/tuning.md](docs/tuning.md) | 임계값 정하는 순서, 증상별 대처 |
 | [docs/experiment.md](docs/experiment.md) | 거부율·오승인율 실험 방법 |
+| [docs/autostart.md](docs/autostart.md) | 전원만 넣으면 시작하게 하는 방법과 원리 |
 | [docs/feedback.md](docs/feedback.md) | 자유 기능(연습 피드백) 설명, 검증 방법 |
 | [docs/report-checklist.md](docs/report-checklist.md) | 보고서·제출물 체크리스트, 확인이 필요한 사항 |
 
@@ -113,6 +129,8 @@ python3 stats.py data/experiment-errors-1201-1400.csv  # 기록 파일로 오류
 | ADXL345 드라이버 | 실물에서 동작 확인 (11.23) |
 | 임계값 | 기본값(0.25 g / 0.08 g)으로 실물에서 노크 4회 검출과 열림·잠김 판정 확인 (11.23) |
 | 피드백 문구 (`feedback.py`) | PC 테스트 통과 |
-| LCD 드라이버 (`lcd.py`) | 글자 출력은 실물에서 동작 확인 (11.30). 픽셀 그림과 `LISTENING...`은 가짜 LCD로만 확인 |
+| LCD 드라이버 (`lcd.py`) | 픽셀 그림, `LISTENING...`, `PASS`/`FAIL` 문구까지 실물에서 동작 (12.02) |
+| 시작 신호, 종료 처리 | 가짜 장치로 실제 프로세스를 띄워 확인 |
+| 자동 실행 (`install_autostart.sh`) | 서비스 파일 형식 검사 통과. **실제 라즈베리파이 설치와 부팅은 아직 안 해 봄** |
 
 실물에서 확인한 뒤 이 표를 고친다.

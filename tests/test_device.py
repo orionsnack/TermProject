@@ -126,9 +126,11 @@ class DeviceFlow(unittest.TestCase):
             self.assertTrue(lines[1].endswith(",open,테스트"))
             self.assertTrue(lines[2].endswith(",open,,lock,테스트"))
 
-        # LCD: 시작 안내 → (듣는 중 안내 → 결과) 두 번
+        # LCD: 기준값 측정 → 대기 안내 → (듣는 중 안내 → 결과) 두 번
         calls = [(action, text) for _, action, text in self.lcd.calls if action != "glyph"]
-        self.assertEqual(calls[0], ("show", ("READY", "PRESS BUTTON")))
+        self.assertEqual(calls[0], ("show", ("CALIBRATING", "DON'T TOUCH")))
+        self.assertEqual(calls[1], ("show", ("READY", "PRESS BUTTON")))
+        calls = calls[1:]
         self.assertEqual([action for action, _ in calls[1:]],
                          ["message", "show", "message", "show"])
         self.assertEqual(calls[1][1], "LISTENING...")

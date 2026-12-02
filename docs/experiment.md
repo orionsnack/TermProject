@@ -9,6 +9,8 @@ python3 experiment.py                    # 오류율 실험: 등록 리듬 10번
 python3 experiment.py --plan feedback    # 자유 기능 검증: 피드백 없이 10번 + 있게 10번
 ```
 
+자동 실행을 등록했다면 먼저 `sudo systemctl stop knocklab`으로 멈추고 실행한다 ([autostart.md](autostart.md)). 끝나면 `sudo systemctl start knocklab`.
+
 LCD와 터미널에 다음에 칠 리듬이 뜨니까, 버튼을 누르고 시키는 대로 두드리면 된다. 예상 결과는 계획에 들어 있어서 `--expect`를 따로 줄 필요가 없다. 한 번에 약 6초(버튼, 3초 입력, 결과 2.5초)라 20번이면 2~3분이다.
 
 | 계획 | 순서 | LCD에 뜨는 이름 |
