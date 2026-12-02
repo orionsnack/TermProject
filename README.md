@@ -83,7 +83,7 @@ python3 stats.py data/experiment-errors-1201-1400.csv  # 기록 파일로 오류
 ```bash
 ./scripts/install_autostart.sh --boot-leds   # 자동 실행 등록 + 부팅 중 LED 표시 (한 번만)
 sudo reboot
-journalctl -u knocklab -f -o cat             # 실행 화면 보기 (매 시도 결과)
+journalctl -u knocklab -f -o cat             # 터미널 출력 보기 (노크 시각, 간격, 판정)
 sudo systemctl stop knocklab                 # 직접 실행하거나 실험하기 전에 멈추기
 sudo systemctl start knocklab                # 다시 자동 실행
 ```

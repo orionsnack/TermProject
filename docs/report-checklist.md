@@ -58,7 +58,7 @@
 | 제출한 안내대로 프로그램 실행 | 4 | README 실행 방법. 제출 전에 깨끗한 환경에서 그대로 따라 해 볼 것 |
 | LED로 세 상태 구분 | 4 | `main.py`의 `show()` |
 | 재시작 없이 연속 사용 | 4 | `main.py`의 `run()` 반복문 |
-| 매 시도의 판정 결과를 화면에 표시 | 4 | `display.py`의 `describe()` |
+| 매 시도의 판정 결과를 화면에 표시 (LED 상황별 표시, 12.02 확인) | 4 | `main.py`의 `show()`. 터미널 출력은 `display.py`의 `describe()` |
 | 비공개 입력 20개 | 10 | `rhythm.py`의 `recognize()` |
 | 한 박 계산과 간격 순서 확인 | 4 | `rhythm.py`의 `is_valid()`, `beat_ms()` |
 | ±20 % 허용 범위 적용 | 4 | `rhythm.py`의 `within_tolerance()` |
@@ -70,7 +70,6 @@
 ## 발표 전 점검
 
 - [ ] 전원 케이블만 꽂아서 LED 3개 → 하나씩 → 빨강 대기까지 가는지 ([autostart.md](autostart.md))
-- [ ] 결과를 보여 줄 화면 준비: 원격 셸에서 `journalctl -u knocklab -f -o cat`
 - [ ] 부팅에 걸리는 시간을 재서 발표 때 말할 수 있는지
 - [ ] 자동 실행을 멈추고 `python3 main.py`로 직접 실행해도 되는지 (제출한 안내대로 실행)
 - [ ] 버튼만 눌러서 0회·빨강이 여러 번 연속으로 나오는지

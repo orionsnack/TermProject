@@ -120,6 +120,6 @@ if [ "$1" = "--boot-leds" ]; then
 fi
 
 echo
-echo "실행 화면 보기:  journalctl -u $SERVICE -f -o cat"
+echo "터미널 출력 보기: journalctl -u $SERVICE -f -o cat"
 echo "잠깐 멈추기:     sudo systemctl stop $SERVICE"
 echo "다시 시작:       sudo systemctl start $SERVICE"
