@@ -137,7 +137,7 @@ class EndToEnd(unittest.TestCase):
 
     def run_plan(self, plan_name, n, knocks):
         plan = make_plan(plan_name, n)
-        window_s, hold_s = 1.3, 0.1
+        window_s, hold_s = 1.5, 0.1
         with tempfile.TemporaryDirectory() as folder, \
                 mock.patch.object(config, "WINDOW_S", window_s), \
                 mock.patch.object(config, "BASELINE_S", 0.1), \
@@ -164,8 +164,8 @@ class EndToEnd(unittest.TestCase):
         # 시점은 버튼 기준 ms. 등록 리듬 2번 → 같은 간격 → 노크 5회 순서로 친다.
         # 두 번째 등록 리듬은 일부러 같은 간격으로 쳐서 '예상과 다름'을 만든다.
         plan, summary, rows, markdown = self.run_plan("errors", 2, [
-            [200, 400, 800, 1000], [200, 450, 700, 950],
-            [200, 450, 700, 950], [150, 350, 750, 950, 1150]])
+            [300, 500, 900, 1100], [300, 550, 800, 1050],
+            [300, 550, 800, 1050], [250, 450, 850, 1050, 1250]])
 
         self.assertEqual([(r["expected"], r["note"], r["result"]) for r in rows],
                          [("open", "등록 리듬", "open"), ("open", "등록 리듬", "lock"),
@@ -184,7 +184,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(prompts[-1], ("EXPERIMENT DONE", "4/4 TRIALS"))
 
     def test_feedback_plan_hides_hint(self):
-        _, _, rows, _ = self.run_plan("feedback", 1, [[200, 400, 800, 1000], [200, 400, 800, 1000]])
+        _, _, rows, _ = self.run_plan("feedback", 1, [[300, 500, 900, 1100], [300, 500, 900, 1100]])
         self.assertEqual([r["note"] for r in rows], ["피드백 없음", "피드백 있음"])
         shows = [text for _, action, text in self.lcd.calls if action == "show"]
         first = shows.index(("1/2 NO HINT", "PRESS BUTTON"))

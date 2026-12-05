@@ -8,6 +8,10 @@
 3. 높은 임계값을 처음 넘는 순간을 노크 한 번으로 기록한다.
 4. 변화량이 낮은 임계값 아래로 내려간 뒤에만 다음 노크를 받는다.
    한 번 두드린 뒤 남는 잔진동을 여러 번으로 세지 않기 위해서다.
+5. 버튼을 누르고 떼는 동안처럼 '세면 안 되는 구간'의 샘플은 muted로 넘긴다.
+   그 구간에서 높은 임계값을 넘은 진동은 노크 대신 무시 목록에 남기고,
+   다른 진동과 똑같이 낮은 임계값 아래로 내려와야 다음 노크를 받는다.
+   그래서 버튼 진동의 꼬리가 구간이 끝난 뒤에 노크로 잡히는 일도 없다.
 """
 
 import math
@@ -40,10 +44,15 @@ class KnockDetector:
         self.level = 0.0          # 현재 변화량
         self.armed = True         # True면 다음 노크를 받을 준비가 된 상태
         self.taps_ms = []         # 기록된 노크 시각
+        self.ignored_ms = []      # muted 구간에서 노크처럼 보였지만 세지 않은 진동의 시각
         self._last_t = None
 
-    def update(self, t_ms, xyz):
-        """샘플 하나를 처리한다. 이번 샘플에서 새 노크가 잡혔으면 True."""
+    def update(self, t_ms, xyz, muted=False):
+        """샘플 하나를 처리한다. 이번 샘플에서 새 노크가 잡혔으면 True.
+
+        muted가 True면 노크로 세지 않는다. 변화량과 다음 노크를 받을 준비 상태는
+        평소처럼 갱신하므로, 구간이 끝난 뒤에도 진동이 잦아들어야 다음 노크를 받는다.
+        """
         raw = change(xyz, self.baseline)
 
         # 진동은 +와 - 사이를 오가서, 아직 흔들리는 중에도 변화량이 순간적으로
@@ -57,8 +66,11 @@ class KnockDetector:
         self._last_t = t_ms
 
         if self.armed and self.level > self.high:
-            self.taps_ms.append(t_ms)
             self.armed = False
+            if muted:
+                self.ignored_ms.append(t_ms)
+                return False
+            self.taps_ms.append(t_ms)
             return True
         if not self.armed and self.level < self.low:
             self.armed = True

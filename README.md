@@ -100,6 +100,7 @@ sudo systemctl start knocklab                # 다시 자동 실행
 | `THRESHOLD_LOW_G` | 0.08 | 이 아래로 내려와야 다음 노크를 받음 |
 | `DECAY_MS` | 20 | 변화량 유지 시간 상수 (잔진동 대책) |
 | `WINDOW_S` | 3.0 | 노크를 받는 시간 |
+| `BUTTON_SETTLE_MS` | 100 | 버튼이 눌린 동안과 뗀 뒤 이 시간은 노크로 세지 않음 (버튼 진동 대책) |
 | `LCD_ENABLED` | True | False면 LCD를 쓰지 않음 |
 | `LCD_ADDRESS` | 0x27 | LCD의 I2C 주소. `i2cdetect`에 3f로 보이면 0x3F |
 | `LCD_FINE_PICTURE` | True | 리듬 그림을 픽셀 단위로 그림. False면 `X`와 `-`로 그림 |

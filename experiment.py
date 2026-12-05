@@ -193,15 +193,15 @@ def run_experiment(sensor, button, leds, plan, plan_name, out_base, lcd=None):
             lcd_show(lcd, *lcd_prompt(number, total, block))
             print(f"\n[{number}/{total}] {block.note} {index}/{block.count}: 버튼을 누르고 두드리세요.")
 
-            taps_ms, opened, pressed_taps, blind_ms = attempt_once(
-                sensor, button, leds, baseline, lcd, show_feedback=block.feedback)
-            results.append((block, taps_ms, opened))
-            append_log(csv_path, block.expected, taps_ms, opened, block.note)
+            attempt = attempt_once(sensor, button, leds, baseline, lcd, show_feedback=block.feedback)
+            results.append((block, attempt.taps_ms, attempt.opened))
+            append_log(csv_path, block.expected, attempt.taps_ms, attempt.opened, block.note)
 
-            matched = opened == (block.expected == "open")
-            verdict = f"{'열림' if opened else '잠김'} ({'예상대로' if matched else '예상과 다름'})"
+            matched = attempt.opened == (block.expected == "open")
+            verdict = (f"{'열림' if attempt.opened else '잠김'}"
+                       f" ({'예상대로' if matched else '예상과 다름'})")
             if block.feedback:
-                print_attempt(f"{number}/{total}", taps_ms, pressed_taps, blind_ms, lcd)
+                print_attempt(f"{number}/{total}", attempt, lcd)
                 print(f"  → {verdict}")
             else:
                 print(f"  → {verdict}")      # 피드백 없는 조건: 간격 정보를 보여 주지 않는다

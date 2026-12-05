@@ -84,9 +84,9 @@ class DeviceFlow(unittest.TestCase):
         self.button.pin.drive_low()       # 누름 (풀업이라 LOW가 눌린 상태)
         time.sleep(0.1)
         self.button.pin.drive_high()      # 놓음
-        time.sleep(0.3)
-        self.button.pin.drive_low()       # 입력 중에 한 번 더 눌러도 영향이 없어야 한다
-        time.sleep(0.05)
+        time.sleep(1.15)
+        self.button.pin.drive_low()       # 노크를 다 친 뒤, 입력 시간 안에 한 번 더 눌러도
+        time.sleep(0.05)                  # 새 시도가 시작되지 않아야 한다
         self.button.pin.drive_high()
         self.seen.append(("입력 중", self.lit()))
         time.sleep(config.WINDOW_S + 0.2)
@@ -154,6 +154,29 @@ class DeviceFlow(unittest.TestCase):
                       if pressed_at + 0.2 < at < pressed_at + window_s - 0.1]
             self.assertEqual(during, [])
 
+    def test_button_vibration_is_not_counted(self):
+        # 버튼을 누를 때(5 ms)와 뗄 때(105 ms) 생긴 진동 + 등록 리듬 네 번
+        with mock.patch.object(config, "WINDOW_S", 1.5), \
+                mock.patch.object(config, "BASELINE_S", 0.1):
+            def user():
+                time.sleep(0.4)
+                self.sensor.knock_times_ms = [5, 105, 300, 500, 900, 1100]
+                self.sensor.pressed_at = time.monotonic()
+                self.button.pin.drive_low()
+                time.sleep(0.1)
+                self.button.pin.drive_high()
+
+            thread = threading.Thread(target=user)
+            thread.start()
+            baseline = main.prepare(self.sensor, self.leds)
+            attempt = main.attempt_once(self.sensor, self.button, self.leds, baseline)
+            thread.join()
+
+        self.assertEqual(len(attempt.taps_ms), 4, msg=attempt)
+        self.assertTrue(attempt.opened)
+        self.assertEqual(len(attempt.ignored_ms), 2, msg=attempt)
+        self.assertEqual(self.lit(), ["green"])
+
     def test_window_is_counted_from_button_press(self):
         # LCD에 안내 글을 쓰는 데 시간이 걸려도 3초(여기서는 0.6초)는 버튼을 누른 순간부터다
         class SlowLcd(FakeLcd):
@@ -164,7 +187,7 @@ class DeviceFlow(unittest.TestCase):
         with mock.patch.object(config, "WINDOW_S", 0.6):
             pressed_at = time.monotonic()
             SlowLcd().message("LISTENING...")
-            main.listen(self.sensor, (0.0, 0.0, 1.0), pressed_at)
+            taps, ignored = main.listen(self.sensor, (0.0, 0.0, 1.0), pressed_at)
             elapsed = time.monotonic() - pressed_at
         self.assertAlmostEqual(elapsed, 0.6, delta=0.05)
 

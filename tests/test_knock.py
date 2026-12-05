@@ -22,11 +22,11 @@ def ringing(t_ms, knock_times_ms, amplitude=1.0, decay_ms=12.0, period_ms=14.0):
 
 
 def run_detector(knock_times_ms, duration_ms=3000, decay_ms=DECAY_MS, amplitude=1.0,
-                 period_ms=14.0):
-    detector = KnockDetector(BASELINE, HIGH, LOW, decay_ms)
+                 period_ms=14.0, muted_until_ms=0, detector=None):
+    detector = detector or KnockDetector(BASELINE, HIGH, LOW, decay_ms)
     for t_ms in range(0, duration_ms, SAMPLE_MS):
         z = ringing(t_ms, knock_times_ms, amplitude, period_ms=period_ms)
-        detector.update(t_ms, (0.0, 0.0, 1.0 + z))
+        detector.update(t_ms, (0.0, 0.0, 1.0 + z), muted=t_ms < muted_until_ms)
     return detector.taps_ms
 
 
@@ -79,6 +79,36 @@ class Counting(unittest.TestCase):
     def test_knock_time_is_first_crossing(self):
         taps = run_detector([500])
         self.assertTrue(500 <= taps[0] <= 500 + SAMPLE_MS)
+
+
+class ButtonVibration(unittest.TestCase):
+    """버튼을 누를 때 생긴 진동(0 ms)과 등록 리듬 네 번."""
+
+    KNOCKS = [0, 400, 600, 1000, 1200]
+
+    def test_counted_without_muting(self):
+        # 고치기 전: 버튼 진동까지 세서 다섯 번이 된다
+        self.assertEqual(len(run_detector(self.KNOCKS)), 5)
+
+    def test_ignored_while_muted(self):
+        detector = KnockDetector(BASELINE, HIGH, LOW, DECAY_MS)
+        taps = run_detector(self.KNOCKS, muted_until_ms=100, detector=detector)
+        self.assertEqual(taps, [400, 600, 1000, 1200])
+        self.assertEqual(detector.ignored_ms, [0])
+        self.assertTrue(recognize(to_relative(taps)))
+
+    def test_tail_after_mute_is_not_counted(self):
+        # 무시 구간(20 ms)이 진동보다 짧아도, 진동이 잦아들기 전에는 노크로 세지 않는다
+        detector = KnockDetector(BASELINE, HIGH, LOW, DECAY_MS)
+        taps = run_detector([0], amplitude=4.0, muted_until_ms=20, detector=detector)
+        self.assertEqual(taps, [])
+        self.assertEqual(detector.ignored_ms, [0])
+
+    def test_quiet_mute_changes_nothing(self):
+        detector = KnockDetector(BASELINE, HIGH, LOW, DECAY_MS)
+        taps = run_detector([400, 600, 1000, 1200], muted_until_ms=100, detector=detector)
+        self.assertEqual(taps, [400, 600, 1000, 1200])
+        self.assertEqual(detector.ignored_ms, [])
 
 
 class EndToEnd(unittest.TestCase):
