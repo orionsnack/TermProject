@@ -30,7 +30,7 @@
 ```
 rhythm.py      판정 함수 recognize(taps_ms). 센서와 무관한 순수 계산
 knock.py       가속도 변화량에서 노크 시각을 뽑는 로직 (임계값 두 개)
-adxl345.py     ADXL345 가속도계 I2C 드라이버
+adxl345.py     ADXL345 가속도계 I2C 드라이버 (전체 해상도 ±16 g, 1 LSB = 3.9 mg)
 config.py      핀 번호, 임계값, 시간 설정
 display.py     시도 결과를 화면용 글로 만드는 함수
 feedback.py    자유 기능: LCD에 띄울 리듬 그림과 피드백 문구 생성
@@ -53,7 +53,7 @@ docs/          배선, 알고리즘, 튜닝, 실험, 보고서 체크리스트
 파이썬 3만 있으면 된다. 추가 설치는 필요 없다.
 
 ```bash
-python3 replay.py                    # 과제 예시 표로 판정 확인
+python3 replay.py                    # 과제 예시 표(data/examples.csv)로 판정 확인
 python3 replay.py 0 180 575 795      # 노크 시각을 직접 넣어서 판정
 python3 replay.py --file data/feedback_cases.csv   # LCD 피드백 문구 확인
 python3 -m unittest -v               # 테스트 전체 실행
@@ -82,6 +82,44 @@ python3 stats.py data/experiment-errors-1208-1350.csv  # 기록 파일로 오류
 
 실물 모드와 재생 모드는 같은 `rhythm.recognize()`를 쓴다.
 
+### 명령행 옵션
+
+| 명령 | 옵션 | 뜻 |
+|---|---|---|
+| `main.py` | `--expect open` / `--expect lock` | 실험용. 이번에 두드릴 리듬의 예상 결과를 기록에 남김 |
+| | `--note "메모"` | 실험용. 어떤 리듬인지 기록에 남김 |
+| | `--log 경로` | 기록 파일 경로 (기본 `logs/trials.csv`) |
+| | `--no-log` | 기록을 남기지 않음 |
+| `replay.py` | 노크 시각 (예: `0 180 575 795`) | 그 시각으로 판정하고 LCD에 뜰 문구를 보여 줌 |
+| | `--file 경로` | CSV 파일의 시도를 모두 다시 판정 (주지 않으면 `data/examples.csv`) |
+| `experiment.py` | `--plan errors` / `--plan feedback` | 오류율 실험 / 자유 기능 검증 (기본 `errors`) |
+| | `--n 횟수` | 종류별 횟수 (기본 10). `errors`는 등록 리듬 n번 + 다른 리듬 n번 |
+| | `--out 이름` | 결과 파일 이름 (확장자 없이). 주지 않으면 `data/experiment-<계획>-<월일-시분>` |
+| `stats.py` | CSV 경로 | 그 파일로 거부율·오승인율 계산 (주지 않으면 `logs/trials.csv`) |
+| `monitor.py` | 없음 | 0.2초마다 변화량 최댓값을 보여 줌 ([docs/tuning.md](docs/tuning.md)) |
+| `scripts/install_autostart.sh` | 없음 / `--boot-leds` / `--print` / `--remove` | 자동 실행 등록 / 등록 + 부팅 중 LED 표시 / 등록할 내용만 보기 / 해제 |
+
+### 기록 파일
+
+실물 모드와 실험 모드는 시도마다 CSV에 한 줄을 남긴다. 실물 모드는 `logs/trials.csv`(git에 올리지 않음), 실험 모드는 `data/experiment-*.csv`에 쓴다.
+
+| 열 | 내용 |
+|---|---|
+| `timestamp` | 시도한 시각 |
+| `expected` | 예상 결과 (`open`, `lock`, 없으면 빈칸) |
+| `taps_ms` | 노크 시각(ms)을 공백으로 구분. 첫 노크가 0. 노크가 없으면 빈칸 |
+| `result` | 판정 (`open`, `lock`) |
+| `note` | 메모 |
+
+`replay.py --file`은 `taps_ms` 열만 있으면 읽는다. `expected` 열이 있으면 판정과, `lcd1`·`lcd2` 열이 있으면 LCD 두 줄과 비교해서 다른 것을 알려 주고, 하나라도 다르면 종료 코드 1로 끝난다. `stats.py`는 `expected`가 `open`이나 `lock`인 줄만 센다.
+
+| `data/` 파일 | 내용 |
+|---|---|
+| `examples.csv` | 과제 안내의 예시 표 11건 (재생 모드 기본 입력) |
+| `feedback_cases.csv` | 자유 기능 검증 입력 18건 ([docs/feedback.md](docs/feedback.md)) |
+| `experiment-errors-1208-1334`, `-1350` (`.csv`, `.md`) | 12월 8일 실험 기록. 보고서에 쓴 두 번 |
+| `experiment-errors-1208-1348` (`.csv`, `.md`) | 중간에 멈춘 실험 기록 (보고서 합계에는 넣지 않음) |
+
 ### 전원만 넣으면 시작하게 (자동 실행)
 
 한 번 설치하면 원격 셸에 들어가지 않아도 전원 케이블을 꽂기만 하면 장치가 켜진다. 자세한 내용은 [docs/autostart.md](docs/autostart.md).
@@ -101,12 +139,20 @@ sudo systemctl start knocklab                # 다시 자동 실행
 | 항목 | 기본값 | 뜻 |
 |---|---|---|
 | `PIN_LED_RED` / `YELLOW` / `GREEN` | 17 / 27 / 22 | LED 핀 (BCM 번호) |
-| `PIN_BUTTON` | 23 | 시작 버튼 핀 |
+| `PIN_BUTTON` | 23 | 시작 버튼 핀 (내부 풀업) |
+| `I2C_BUS` | 1 | 센서와 LCD가 쓰는 I2C 버스 |
+| `ADXL345_ADDRESS` | 0x53 | 가속도계 주소. SDO가 3.3V에 묶여 있으면 0x1D |
+| `SAMPLE_RATE_HZ` | 200 | 센서 출력 속도 (100 / 200 / 400 / 800) |
+| `POLL_SLEEP_S` | 0.001 | 센서를 다시 읽기 전에 쉬는 시간 |
+| `BOOT_STEP_S` | 0.3 | 시작 신호에서 LED를 하나씩 켜는 간격 |
+| `BOOT_ALL_ON_S` | 1.0 | 시작 신호에서 LED 셋을 같이 켜 두는 시간 |
+| `WINDOW_S` | 3.0 | 노크를 받는 시간 |
+| `BASELINE_S` | 0.5 | 시작할 때 기준값을 재는 시간 (이때 장치를 건드리지 않는다) |
+| `BUTTON_SETTLE_MS` | 100 | 버튼이 눌린 동안과 뗀 뒤 이 시간은 노크로 세지 않음 (버튼 진동 대책) |
 | `THRESHOLD_HIGH_G` | 0.25 | 이 변화량을 넘으면 노크 한 번 |
 | `THRESHOLD_LOW_G` | 0.08 | 이 아래로 내려와야 다음 노크를 받음 |
 | `DECAY_MS` | 20 | 변화량 감쇠 시간 상수 (잔진동 대책) |
-| `WINDOW_S` | 3.0 | 노크를 받는 시간 |
-| `BUTTON_SETTLE_MS` | 100 | 버튼이 눌린 동안과 뗀 뒤 이 시간은 노크로 세지 않음 (버튼 진동 대책) |
+| `LOG_PATH` | logs/trials.csv | 실물 모드의 기록 파일 |
 | `LCD_ENABLED` | True | False면 LCD를 쓰지 않음 |
 | `LCD_ADDRESS` | 0x27 | LCD의 I2C 주소. `i2cdetect`에 3f로 보이면 0x3F |
 | `LCD_FINE_PICTURE` | True | 리듬 그림을 픽셀 단위로 그림. False면 `X`와 `-`로 그림 |
