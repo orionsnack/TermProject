@@ -15,9 +15,9 @@
 | ADXL345 | SCL | GPIO 3 (SCL) | 5 |
 | ADXL345 | SDO | 브레드보드 GND 레일 | - |
 | ADXL345 | 5V, VS, INT1, INT2 | 연결 안 함 | - |
-| 빨강 LED | 저항 → LED → GND | GPIO 17 | 11 |
-| 노랑 LED | 저항 → LED → GND | GPIO 27 | 13 |
-| 초록 LED | 저항 → LED → GND | GPIO 22 | 15 |
+| 빨강 LED | 1.3 kΩ 저항 → LED → GND | GPIO 17 | 11 |
+| 노랑 LED | 1.3 kΩ 저항 → LED → GND | GPIO 27 | 13 |
+| 초록 LED | 1.3 kΩ 저항 → LED → GND | GPIO 22 | 15 |
 | 버튼 | 버튼 → GND | GPIO 23 | 16 |
 | 공통 GND | 브레드보드 GND 레일 | GND | 9 |
 | LCD (자유 기능) | VCC | 5V | 2 |
@@ -61,8 +61,10 @@ I2C 백팩(핀 4개: GND, VCC, SDA, SCL)이 붙은 16x2 LCD 기준이다. 기존
 LED마다 GPIO 핀을 따로 쓴다.
 
 ```
-GPIO 핀 ── 330 Ω ── LED 긴 다리(+)   LED 짧은 다리(-) ── GND
+GPIO 핀 ── 1.3 kΩ ── LED 긴 다리(+)   LED 짧은 다리(-) ── GND
 ```
+
+저항은 실물에 꽂은 값 1.3 kΩ(색띠 갈-주-검-갈-갈)이다. 수업 실습은 220 Ω, 과제 안내의 예시는 330 Ω이었다. 값이 커서 LED가 조금 어둡지만 상태를 구분하는 데는 충분하다.
 
 ## 버튼
 
