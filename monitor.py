@@ -22,7 +22,7 @@ BAR_WIDTH = 40
 def main():
     sensor = ADXL345(config.I2C_BUS, config.ADXL345_ADDRESS, config.SAMPLE_RATE_HZ)
     try:
-        print(f"기준값 측정 중 ({config.BASELINE_S}초). 브레드보드를 건드리지 마세요.")
+        print(f"기준값 측정 중 ({config.BASELINE_S}초). 장치를 건드리지 마세요.")
         baseline = read_baseline(sensor)
         detector = KnockDetector(baseline, config.THRESHOLD_HIGH_G,
                                  config.THRESHOLD_LOW_G, config.DECAY_MS)

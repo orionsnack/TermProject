@@ -30,6 +30,15 @@ def parse_taps(text):
     return taps
 
 
+def print_lcd(taps_ms):
+    """LCD에 뜰 두 줄과 눈금 위치를 찍는다. (윗줄, 아랫줄)을 돌려준다."""
+    line1, line2 = lcd_lines(taps_ms)
+    print(f"  LCD: {line1} | {line2}")
+    if pixel_text(taps_ms):
+        print(f"  LCD 눈금(픽셀): {pixel_text(taps_ms)}")
+    return line1, line2
+
+
 def replay_file(path):
     """파일의 모든 시도를 판정한다. (전체 수, 판정이 예상과 다른 수, LCD 문구가 다른 수)."""
     total = 0
@@ -41,10 +50,7 @@ def replay_file(path):
             taps_ms = parse_taps(row.get("taps_ms") or "")
             title = f"{total}번" + (f" {row['note']}" if row.get("note") else "")
             print(describe(taps_ms, title=title))
-            line1, line2 = lcd_lines(taps_ms)
-            print(f"  LCD: {line1} | {line2}")
-            if pixel_text(taps_ms):
-                print(f"  LCD 눈금(픽셀): {pixel_text(taps_ms)}")
+            line1, line2 = print_lcd(taps_ms)
 
             if row.get("lcd2"):
                 if (line1, line2) == (row.get("lcd1") or "", row["lcd2"]):
@@ -74,9 +80,7 @@ def main():
     if args.taps:
         taps_ms = parse_taps(" ".join(args.taps))
         print(describe(taps_ms, title="입력"))
-        print("  LCD: {} | {}".format(*lcd_lines(taps_ms)))
-        if pixel_text(taps_ms):
-            print(f"  LCD 눈금(픽셀): {pixel_text(taps_ms)}")
+        print_lcd(taps_ms)
         return 0
 
     total, mismatched, lcd_mismatched = replay_file(args.file or DEFAULT_FILE)

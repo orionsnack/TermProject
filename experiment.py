@@ -191,9 +191,11 @@ def run_experiment(sensor, button, leds, plan, plan_name, out_base, lcd=None):
                 print(f"    {block.how}")
                 print(f"    예상 결과: {'열림' if block.expected == 'open' else '잠김'}")
             lcd_show(lcd, *lcd_prompt(number, total, block))
-            print(f"\n[{number}/{total}] {block.note} {index}/{block.count}: 버튼을 누르고 두드리세요.")
+            print(f"\n[{number}/{total}] {block.note} {index}/{block.count}:"
+                  " 버튼을 누르고 두드리세요.")
 
-            attempt = attempt_once(sensor, button, leds, baseline, lcd, show_feedback=block.feedback)
+            attempt = attempt_once(sensor, button, leds, baseline, lcd,
+                                   show_feedback=block.feedback)
             results.append((block, attempt.taps_ms, attempt.opened))
             append_log(csv_path, block.expected, attempt.taps_ms, attempt.opened, block.note)
 

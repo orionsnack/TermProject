@@ -67,8 +67,9 @@ class PixelPicture(unittest.TestCase):
         self.assertEqual(pixel_positions(taps_from_gaps(320, 640, 320)), [0, 15, 45, 60])
 
     def test_real_attempts(self):
-        self.assertEqual(pixel_positions([0, 483, 1324, 1828]), [0, 15, 40, 56])   # 열림, 가운데 15 % 짧음
-        self.assertEqual(pixel_positions([0, 207, 445, 697]), [0, 14, 29, 46])     # 잠김, 같은 간격
+        # 열림(가운데 15 % 짧음)과 잠김(같은 간격)
+        self.assertEqual(pixel_positions([0, 483, 1324, 1828]), [0, 15, 40, 56])
+        self.assertEqual(pixel_positions([0, 207, 445, 697]), [0, 14, 29, 46])
 
     def test_finer_than_text_picture(self):
         # 가운데가 10 % 짧은 것과 20 % 짧은 것은 글자 그림에서는 같지만 픽셀 그림에서는 다르다

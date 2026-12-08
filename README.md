@@ -1,9 +1,15 @@
 # 노크 리듬 인식기
 
-2026 마이크로프로세서 텀프로젝트. 버튼을 누르고 3초 안에 브레드보드를 네 번 두드려서, 간격이 **한 박 - 두 박 - 한 박**이면 초록불(열림), 아니면 빨간불(잠김)을 켜는 라즈베리파이 장치다.
+2026 마이크로프로세서 텀프로젝트. 버튼을 누르고 3초 안에 장치(상자 뚜껑)를 네 번 두드려서, 간격이 **한 박 - 두 박 - 한 박**이면 초록불(열림), 아니면 빨간불(잠김)을 켜는 라즈베리파이 장치다.
 
 - 과제 안내: https://knock-rhythm-lab-2026.timelessblock2.chatgpt.site/
 - 과제 요약: [docs/assignment.md](docs/assignment.md)
+
+## 장치 구성
+
+- 라즈베리파이 4, ADXL345 가속도계(I2C), LED 3개(각 1.3 kΩ 저항), 버튼, LCD 1602(I2C, 레벨 컨버터를 거쳐 연결)
+- 부품은 플라스틱 상자에 넣었다. LCD, 버튼, LED는 뚜껑 바깥에, 가속도계는 뚜껑 안쪽에 붙였고, 뚜껑을 두드린다.
+- 배선은 [docs/wiring.md](docs/wiring.md)에 있다.
 
 ## 동작
 
@@ -35,7 +41,7 @@ monitor.py     임계값 정할 때 쓰는 변화량 실시간 표시
 stats.py       실험 기록에서 거부율·오승인율 계산
 experiment.py  실험 모드: 정해 둔 순서대로 시도를 받고 보고서용 표를 만듦
 scripts/       install_autostart.sh: 전원만 넣으면 main.py가 시작되게 등록
-data/          예시 입력 (과제 예시 표 포함)
+data/          과제 예시 표, 자유 기능 검증 입력, 실험 기록
 tests/         단위 테스트
 docs/          배선, 알고리즘, 튜닝, 실험, 보고서 체크리스트
 ```
@@ -71,7 +77,7 @@ python3 replay.py --file logs/trials.csv               # 재생 모드 (실물 �
 python3 monitor.py                                     # 임계값 조정용
 python3 experiment.py                                  # 실험: 거부율·오승인율 (등록 10 + 다른 리듬 10)
 python3 experiment.py --plan feedback                  # 실험: 자유 기능 검증 (피드백 없이 10 + 있게 10)
-python3 stats.py data/experiment-errors-1201-1400.csv  # 기록 파일로 오류율 다시 계산
+python3 stats.py data/experiment-errors-1208-1350.csv  # 기록 파일로 오류율 다시 계산
 ```
 
 실물 모드와 재생 모드는 같은 `rhythm.recognize()`를 쓴다.
@@ -105,7 +111,7 @@ sudo systemctl start knocklab                # 다시 자동 실행
 | `LCD_ADDRESS` | 0x27 | LCD의 I2C 주소. `i2cdetect`에 3f로 보이면 0x3F |
 | `LCD_FINE_PICTURE` | True | 리듬 그림을 픽셀 단위로 그림. False면 `X`와 `-`로 그림 |
 
-임계값 기본값은 시작점일 뿐이고 장치마다 다르다. [docs/tuning.md](docs/tuning.md)의 순서대로 맞춘다.
+임계값은 우리 장치에서 잰 값으로 정했다. 장치나 센서 고정 방법이 바뀌면 [docs/tuning.md](docs/tuning.md)의 순서대로 다시 맞춘다.
 
 ## 문서
 
@@ -128,10 +134,10 @@ sudo systemctl start knocklab                # 다시 자동 실행
 | 노크 검출 로직 | 수식으로 만든 가짜 진동으로 테스트 통과 |
 | 버튼 → 노랑 → 판정 → LED 흐름 | 가짜 센서 + gpiozero 모의 핀으로 테스트 통과 |
 | ADXL345 드라이버 | 실물에서 동작 확인 (11.23) |
-| 임계값 | 기본값(0.25 g / 0.08 g)으로 실물에서 노크 4회 검출과 열림·잠김 판정 확인 (11.23) |
+| 임계값 (0.25 g / 0.08 g) | `monitor.py`로 잰 값으로 정함. 약한 노크는 1회, 빠른 노크 두 번은 2회, 버튼만 누르면 0회로 세는 것 확인 (12.08) |
 | 피드백 문구 (`feedback.py`) | PC 테스트 통과 |
 | LCD 드라이버 (`lcd.py`) | 픽셀 그림, `LISTENING...`, `PASS`/`FAIL` 문구까지 실물에서 동작 (12.02) |
 | 시작 신호, 종료 처리 | 가짜 장치로 실제 프로세스를 띄워 확인 |
 | 자동 실행 (`install_autostart.sh --boot-leds`) | 실물에서 설치 후 전원 직후 LED 3개 → 하나씩 → 빨강 대기 → 정상 동작 확인 (12.02) |
-
-실물에서 확인한 뒤 이 표를 고친다.
+| LCD 연결 (레벨 컨버터 경유) | `i2cdetect`에 `27`, `53`이 보이고 판정 화면이 정상으로 뜨는 것 확인 (12.08) |
+| 실험 (12.08) | 두 번 실험해 등록 리듬 20번 중 19번 열림, 실제로 다른 리듬을 친 19번 모두 잠김. 기록은 `data/experiment-errors-1208-1334`, `-1350` |

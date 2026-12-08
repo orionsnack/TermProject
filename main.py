@@ -49,7 +49,7 @@ def listen(sensor, baseline, start=None, button=None):
 
     (노크 시각 리스트, 버튼 진동이라 세지 않은 시각 리스트)를 돌려준다. 시각은 버튼 기준 ms.
 
-    버튼을 누르고 떼는 충격도 브레드보드를 흔들어서 노크처럼 잡힌다. 그래서 버튼이
+    버튼을 누르고 떼는 충격도 장치를 흔들어서 노크처럼 잡힌다. 그래서 버튼이
     눌려 있는 동안과, 뗀 뒤 BUTTON_SETTLE_MS 동안 들어온 진동은 노크로 세지 않는다.
     """
     detector = KnockDetector(baseline, config.THRESHOLD_HIGH_G,
@@ -65,14 +65,14 @@ def listen(sensor, baseline, start=None, button=None):
         if t_ms >= window_ms:
             break
 
-        muted = t_ms < config.IGNORE_AFTER_BUTTON_MS
+        muted = False               # True면 지금 들어온 진동을 노크로 세지 않는다
         if button is not None:
             pressed = button.is_pressed
             if was_pressed and not pressed:
                 released_ms = t_ms
             was_pressed = pressed
             settling = released_ms is not None and t_ms - released_ms < config.BUTTON_SETTLE_MS
-            muted = muted or pressed or settling
+            muted = pressed or settling
 
         detector.update(t_ms, xyz, muted=muted)
         time.sleep(config.POLL_SLEEP_S)
@@ -177,7 +177,7 @@ def prepare(sensor, leds, lcd=None):
     """빨간불을 켜고 기준값을 잰다. 기준값을 돌려준다."""
     show(leds, "red")
     lcd_show(lcd, "CALIBRATING", "DON'T TOUCH")
-    print(f"기준값 측정 중 ({config.BASELINE_S}초). 브레드보드를 건드리지 마세요.")
+    print(f"기준값 측정 중 ({config.BASELINE_S}초). 장치를 건드리지 마세요.")
     baseline = read_baseline(sensor)
     print("기준값(g): " + ", ".join(f"{v:+.3f}" for v in baseline))
     print(f"임계값(g): 높음 {config.THRESHOLD_HIGH_G} / 낮음 {config.THRESHOLD_LOW_G}")
@@ -231,7 +231,8 @@ def print_attempt(title, attempt, lcd=None):
         print(f"  (버튼 직후 {attempt.blind_ms:.0f} ms는 LCD에 안내 글을 쓰느라 노크를 받지 않음)")
     if attempt.ignored_ms:
         times = ", ".join(f"{t:.0f}" for t in attempt.ignored_ms)
-        print(f"  (버튼 진동이라 노크로 세지 않음: {len(attempt.ignored_ms)}회, 버튼 누르고 {times} ms)")
+        print(f"  (버튼 진동이라 노크로 세지 않음: {len(attempt.ignored_ms)}회,"
+              f" 버튼 누르고 {times} ms)")
     if attempt.pressed_taps:
         print(f"  (첫 노크는 버튼을 누르고 {attempt.pressed_taps[0]:.0f} ms 뒤)")
 

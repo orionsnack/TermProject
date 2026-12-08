@@ -61,9 +61,9 @@ class Driver(unittest.TestCase):
         self.assertAlmostEqual(z, 0.4992)
 
     def test_wrong_device_is_rejected(self):
-        with mock.patch.object(FakeBus, "read_byte_data", return_value=0x00):
-            with self.assertRaises(RuntimeError):
-                self.driver.ADXL345()
+        with mock.patch.object(FakeBus, "read_byte_data", return_value=0x00), \
+                self.assertRaises(RuntimeError):
+            self.driver.ADXL345()
 
     def test_unsupported_rate(self):
         with self.assertRaises(ValueError):

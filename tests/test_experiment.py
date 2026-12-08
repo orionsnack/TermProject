@@ -29,7 +29,8 @@ class Plan(unittest.TestCase):
     def test_errors_plan_counts(self):
         plan = make_plan("errors", 10)
         self.assertEqual([(b.note, b.expected, b.count) for b in plan],
-                         [("등록 리듬", "open", 10), ("같은 간격", "lock", 5), ("노크 5회", "lock", 5)])
+                         [("등록 리듬", "open", 10), ("같은 간격", "lock", 5),
+                          ("노크 5회", "lock", 5)])
 
     def test_empty_block_is_dropped(self):
         self.assertEqual([b.note for b in make_plan("errors", 1)], ["등록 리듬", "같은 간격"])
@@ -52,7 +53,8 @@ class Plan(unittest.TestCase):
     def test_trials_numbering(self):
         plan = make_plan("errors", 2)
         self.assertEqual([(n, b.note, i) for n, b, i in trials(plan)],
-                         [(1, "등록 리듬", 1), (2, "등록 리듬", 2), (3, "같은 간격", 1), (4, "노크 5회", 1)])
+                         [(1, "등록 리듬", 1), (2, "등록 리듬", 2),
+                          (3, "같은 간격", 1), (4, "노크 5회", 1)])
 
 
 class Summary(unittest.TestCase):
@@ -79,7 +81,8 @@ class Summary(unittest.TestCase):
                          [("등록 리듬", [0, 150, 600, 800]), ("같은 간격", [0, 190, 560, 770])])
 
     def test_markdown_has_numbers_and_formula(self):
-        text = report_markdown("errors", self.plan, summarize(self.plan, self.results), NOW, NOW, True)
+        summary = summarize(self.plan, self.results)
+        text = report_markdown("errors", self.plan, summary, NOW, NOW, True)
         self.assertIn("| 등록 리듬 | 4 | 3 | 1 |", text)
         self.assertIn("1 ÷ 4 × 100 = **25.0%**", text)
         self.assertIn("예상과 다르게 판정된 시도", text)

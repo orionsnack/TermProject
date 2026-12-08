@@ -22,8 +22,13 @@
 | 공통 GND | 브레드보드 GND 레일 | GND | 9 |
 | LCD (자유 기능) | VCC | 5V | 2 |
 | LCD (자유 기능) | GND | 브레드보드 GND 레일 | - |
-| LCD (자유 기능) | SDA | 센서 SDA와 같은 브레드보드 줄 | - |
-| LCD (자유 기능) | SCL | 센서 SCL과 같은 브레드보드 줄 | - |
+| LCD (자유 기능) | SDA | 레벨 컨버터 HV1 | - |
+| LCD (자유 기능) | SCL | 레벨 컨버터 HV2 | - |
+| 레벨 컨버터 | LV | 3.3V 줄 | 1 또는 17 |
+| 레벨 컨버터 | HV | 5V 줄 | 2 또는 4 |
+| 레벨 컨버터 | GND | 브레드보드 GND 레일 | - |
+| 레벨 컨버터 | LV1 | 센서 SDA와 같은 브레드보드 줄 (GPIO 2) | 3 |
+| 레벨 컨버터 | LV2 | 센서 SCL과 같은 브레드보드 줄 (GPIO 3) | 5 |
 
 라즈베리파이에서 나가는 선은 기본 장치 10가닥(센서 5, LED 3, 버튼 1, 공통 GND 1)에 LCD용 5V 1가닥이 더해져 11가닥이다.
 
@@ -36,24 +41,25 @@
 반대쪽 줄: SCL  SDA  SDO  INT2 INT1
 ```
 
-- 브레드보드 가운데 홈에 걸쳐 꽂아서 두 줄이 홈 양쪽으로 나뉘게 한다. 같은 쪽에 꽂으면 마주 보는 핀끼리 브레드보드 안에서 이어진다.
+- 센서는 상자 뚜껑 안쪽에 절연 테이프로 붙이고, 쓰는 핀마다 점퍼선으로 브레드보드에 연결했다.
 - 전원은 모듈의 3V3 핀에 3.3V(1번)를 넣는다. 모듈의 5V 핀은 쓰지 않고, 5V와 3V3에 동시에 전원을 넣지 않는다.
 - CS는 3.3V(17번)에 연결한다. CS가 HIGH여야 I2C 모드로 동작하고, 비워 두면 `i2cdetect`에 안 잡힐 수 있다.
 - SDO는 GND 레일에 연결한다. SDO가 LOW면 I2C 주소가 `0x53`, HIGH면 `0x1D`다. `config.py`의 `ADXL345_ADDRESS`와 맞아야 한다.
 - VS, INT1, INT2는 비워 둔다. VS는 참고한 판매처 문서에 설명이 없어서 연결하지 않았다. 수업 자료에 VS 연결이 나오면 그쪽을 따른다.
-- 이 배선은 같은 핀 배열을 가진 모듈의 판매처 안내([ShillehTek ADXL345 매뉴얼](https://shillehtek.com/blogs/shillehtek-product-manuals/shillehtek-adxl345-pre-soldered-3-axis-digital-angle-acceleration-sensor-module-manual))를 따른 것이고, 실제 장치로는 아직 확인하지 못했다.
-- 센서는 브레드보드에 단단히 고정한다. 헐겁게 꽂혀 있으면 노크 한 번에 센서가 따로 덜컹거려서 여러 번으로 세어질 수 있다. 채점 항목에도 "안정적인 센서 고정"이 있다.
+- 이 배선은 같은 핀 배열을 가진 모듈의 판매처 안내([ShillehTek ADXL345 매뉴얼](https://shillehtek.com/blogs/shillehtek-product-manuals/shillehtek-adxl345-pre-soldered-3-axis-digital-angle-acceleration-sensor-module-manual))를 따른 것이다. 실제 장치에서 `i2cdetect`에 `53`으로 잡히고 정상 동작하는 것을 확인했다.
+- 센서는 단단히 고정한다. 헐겁게 붙어 있으면 노크 한 번에 센서가 따로 덜컹거려서 여러 번으로 세어질 수 있다. 채점 항목에도 "안정적인 센서 고정"이 있다.
 
 ## LCD (자유 기능)
 
-I2C 백팩(핀 4개: GND, VCC, SDA, SCL)이 붙은 16x2 LCD 기준이다. 기존 배선은 그대로 두고 선 4가닥만 더한다.
+I2C 백팩(핀 4개: GND, VCC, SDA, SCL)이 붙은 16x2 LCD 기준이다. LCD는 5V로 동작하고 라즈베리파이의 GPIO는 3.3V 기준이라, 수업(5주차 I2C)에서 배운 대로 SDA와 SCL은 레벨 컨버터를 거쳐 연결한다.
 
 - VCC는 헤더 2번(5V)에 연결한다. 이 종류의 LCD는 5V로 동작한다.
 - GND는 브레드보드 GND 레일에 연결한다.
-- SDA와 SCL은 라즈베리파이에 새로 꽂지 않는다. 센서의 SDA 핀, SCL 핀이 꽂힌 브레드보드 줄의 남는 구멍에 각각 꽂는다. I2C는 여러 장치가 같은 두 선을 나눠 쓴다.
+- SDA와 SCL은 레벨 컨버터의 HV1, HV2에 꽂는다. 같은 채널의 LV1, LV2는 센서의 SDA 핀, SCL 핀이 꽂힌 브레드보드 줄에 각각 연결한다. I2C는 여러 장치가 같은 두 선을 나눠 쓰므로, 3.3V 쪽에는 라즈베리파이와 센서가, 5V 쪽에는 LCD가 놓인다.
+- 레벨 컨버터의 LV에는 3.3V, HV에는 5V, GND에는 GND 레일을 연결한다. LV와 HV를 바꿔 꽂지 않는다.
 - 연결 후 `i2cdetect -y 1`에 `53`(센서)과 `27`(LCD)이 같이 보여야 한다. `3f`로 보이면 `config.py`의 `LCD_ADDRESS`를 `0x3F`로 바꾼다.
 - 백라이트는 켜졌는데 글자가 안 보이면 LCD 뒷면의 파란 가변저항을 돌려 명암을 맞춘다.
-- 주의: 이 LCD는 SDA와 SCL을 자기 전원(5V) 쪽으로 풀업한다. 라즈베리파이의 GPIO는 3.3V용이라, 엄밀하게는 I2C 선 전압이 3.3V보다 조금 높아질 수 있다. 판매처(SunFounder) 안내는 라즈베리파이의 5V에 바로 연결하는 방식이고 널리 쓰이지만, 수업에서 다른 연결 방법(레벨 변환 등)을 배웠다면 그 방식을 따른다.
+- 처음에는 LCD의 SDA와 SCL을 센서 줄에 바로 꽂았는데, 5V 쪽으로 풀업되는 LCD 신호가 3.3V용 GPIO에 그대로 걸리는 문제가 있어 레벨 컨버터를 넣는 것으로 바꿨다 (12.08).
 - 참고: [SunFounder I2C LCD1602 안내](https://docs.sunfounder.com/projects/sf-components/en/latest/component_i2c_lcd.html)
 
 ## LED
@@ -123,5 +129,6 @@ GPIO 23 ── 버튼 ── GND
 | LED가 안 켜짐 | LED 방향(긴 다리가 GPIO 쪽), 핀 번호가 BCM 기준인지 |
 | `LCD를 쓸 수 없어 LCD 없이 진행합니다` | `i2cdetect`에 `27`이나 `3f`가 보이는지, `LCD_ADDRESS`가 그 값과 같은지, VCC가 2번(5V)인지 |
 | LCD 백라이트만 켜지고 글자가 없음 | 뒷면 가변저항으로 명암 조절 |
-| LCD를 단 뒤 센서(`53`)가 사라짐 | SDA와 SCL을 서로 바꿔 꽂지 않았는지, LCD 선이 센서 줄이 아닌 다른 줄에 꽂히지 않았는지 |
+| LCD를 단 뒤 센서(`53`)가 사라짐 | SDA와 SCL을 서로 바꿔 꽂지 않았는지, 센서 선이 SDA 줄과 SCL 줄에 그대로 있는지 |
+| LCD(`27`)만 안 보임 | LCD 선이 HV1, HV2에 꽂혔는지, 컨버터의 HV에 5V와 GND가 연결됐는지, LV와 HV 방향이 바뀌지 않았는지 |
 | 버튼을 눌러도 반응 없음 | 버튼이 GND에 연결됐는지, 버튼 다리 방향(대각선 다리 사용) |
