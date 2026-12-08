@@ -104,7 +104,7 @@ sudo systemctl start knocklab                # 다시 자동 실행
 | `PIN_BUTTON` | 23 | 시작 버튼 핀 |
 | `THRESHOLD_HIGH_G` | 0.25 | 이 변화량을 넘으면 노크 한 번 |
 | `THRESHOLD_LOW_G` | 0.08 | 이 아래로 내려와야 다음 노크를 받음 |
-| `DECAY_MS` | 20 | 변화량 유지 시간 상수 (잔진동 대책) |
+| `DECAY_MS` | 20 | 변화량 감쇠 시간 상수 (잔진동 대책) |
 | `WINDOW_S` | 3.0 | 노크를 받는 시간 |
 | `BUTTON_SETTLE_MS` | 100 | 버튼이 눌린 동안과 뗀 뒤 이 시간은 노크로 세지 않음 (버튼 진동 대책) |
 | `LCD_ENABLED` | True | False면 LCD를 쓰지 않음 |

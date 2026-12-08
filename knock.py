@@ -40,7 +40,7 @@ class KnockDetector:
         self.baseline = baseline
         self.high = high          # 이 값을 넘으면 노크
         self.low = low            # 이 값 아래로 내려와야 다음 노크 허용
-        self.decay_ms = decay_ms  # 변화량을 유지했다가 줄이는 시간 상수 (0이면 사용 안 함)
+        self.decay_ms = decay_ms  # 직전 변화량이 약 37 %(1/e)로 줄어드는 시간 (0이면 사용 안 함)
         self.level = 0.0          # 현재 변화량
         self.armed = True         # True면 다음 노크를 받을 준비가 된 상태
         self.taps_ms = []         # 기록된 노크 시각
@@ -57,7 +57,7 @@ class KnockDetector:
 
         # 진동은 +와 - 사이를 오가서, 아직 흔들리는 중에도 변화량이 순간적으로
         # 0 근처까지 떨어진다. 그 순간에 '낮은 임계값 아래'로 잘못 판단하지 않도록
-        # 최근 최댓값을 조금씩 줄여 가며 유지한다 (포락선).
+        # 직전 값을 decay_ms 시간 상수로 줄인 값과 지금 값 중 큰 쪽을 쓴다 (포락선).
         if self.decay_ms > 0 and self._last_t is not None:
             held = self.level * math.exp(-(t_ms - self._last_t) / self.decay_ms)
             self.level = max(raw, held)

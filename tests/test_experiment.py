@@ -166,7 +166,7 @@ class EndToEnd(unittest.TestCase):
     def test_errors_plan(self):
         # 시점은 버튼 기준 ms. 등록 리듬 2번 → 같은 간격 → 노크 5회 순서로 친다.
         # 두 번째 등록 리듬은 일부러 같은 간격으로 쳐서 '예상과 다름'을 만든다.
-        plan, summary, rows, markdown = self.run_plan("errors", 2, [
+        _, summary, rows, markdown = self.run_plan("errors", 2, [
             [300, 500, 900, 1100], [300, 550, 800, 1050],
             [300, 550, 800, 1050], [250, 450, 850, 1050, 1250]])
 

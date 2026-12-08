@@ -187,7 +187,7 @@ class DeviceFlow(unittest.TestCase):
         with mock.patch.object(config, "WINDOW_S", 0.6):
             pressed_at = time.monotonic()
             SlowLcd().message("LISTENING...")
-            taps, ignored = main.listen(self.sensor, (0.0, 0.0, 1.0), pressed_at)
+            main.listen(self.sensor, (0.0, 0.0, 1.0), pressed_at)
             elapsed = time.monotonic() - pressed_at
         self.assertAlmostEqual(elapsed, 0.6, delta=0.05)
 

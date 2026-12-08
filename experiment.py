@@ -111,7 +111,7 @@ def report_markdown(plan_name, plan, summary, started, finished, complete):
         "",
         f"- 기간: {started:%H:%M:%S} ~ {finished:%H:%M:%S}",
         f"- 노크 검출 임계값: 높음 {config.THRESHOLD_HIGH_G} g / 낮음 {config.THRESHOLD_LOW_G} g,"
-        f" 변화량 유지 시간 상수 {config.DECAY_MS:g} ms",
+        f" 변화량 감쇠 시간 상수 {config.DECAY_MS:g} ms",
         f"- 센서 출력 속도 {config.SAMPLE_RATE_HZ} Hz, 입력 시간 {config.WINDOW_S:g} 초,"
         f" 허용 오차 ±20 %",
         "- 센서 고정 방법: (직접 적기)",
